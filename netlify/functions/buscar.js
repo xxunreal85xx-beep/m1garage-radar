@@ -33,19 +33,50 @@ function ok6m(dStr) {
   return Number.isNaN(d.getTime()) || (Date.now() - d.getTime()) / 86400000 <= MAX_DIAS;
 }
 
-function getImg(v) {
-  for (const k of ["imagen", "image", "foto", "portada", "url_imagen", "img"]) {
-    if (typeof v[k] === "string" && v[k].startsWith("http")) return v[k];
+function normImg(u, base) {
+  const s = String(u || "").trim();
+  if (!s) return "";
+  if (s.startsWith("//")) return "https:" + s;
+  if (s.startsWith("http")) return s;
+  if (s.startsWith("/")) return base + s;
+  return "";
+}
+
+function findImgDeep(obj, depth = 0) {
+  if (!obj || depth > 3) return "";
+  if (typeof obj === "string") {
+    if (/\.(jpe?g|png|webp)(\?|$)/i.test(obj) && (obj.startsWith("http") || obj.startsWith("//") || obj.startsWith("/"))) {
+      return obj;
+    }
+    return "";
   }
-  for (const k of ["imagenes", "fotos", "images"]) {
-    const a = v[k];
-    if (Array.isArray(a) && a.length) {
-      const f = a[0];
-      if (typeof f === "string" && f.startsWith("http")) return f;
-      if (f && typeof f === "object" && String(f.url || f.src || "").startsWith("http")) return f.url || f.src;
+  if (Array.isArray(obj)) {
+    for (const item of obj) {
+      const found = findImgDeep(item, depth + 1);
+      if (found) return found;
+    }
+    return "";
+  }
+  if (typeof obj === "object") {
+    for (const [k, val] of Object.entries(obj)) {
+      if (/img|imag|foto|photo|thumb|portada|url|src|cover|pic|media/i.test(k)) {
+        const found = findImgDeep(val, depth + 1);
+        if (found) return found;
+      }
+    }
+    for (const val of Object.values(obj)) {
+      const found = findImgDeep(val, depth + 1);
+      if (found) return found;
     }
   }
   return "";
+}
+
+function getImgFromHtmlById(html, id) {
+  if (!id) return "";
+  const re = new RegExp(`https?:\\/\\/[^"'\\s<>]*${id}[^"'\\s<>]*\\.(?:jpe?g|png|webp)(?:\\?[^"'\\s<>]*)?`, "i");
+  const m = html.match(re);
+  return m ? m[0] : "";
 }
 
 function buildVtnUrl(v, fallback) {
@@ -56,7 +87,6 @@ function buildVtnUrl(v, fallback) {
   if (v.id && brand && model && titleSlug) {
     return `https://www.vendetunave.co/vehiculos/carrosycamionetas/${brand}/${model}/${titleSlug}-${v.id}`;
   }
-  // Fallback seguro: busca por titulo limpio en VendeTuNave (nunca 404 / 0 resultados)
   return `https://www.vendetunave.co/vehiculos/carrosycamionetas?search=${encodeURIComponent(v.title || fallback)}`;
 }
 
@@ -75,12 +105,14 @@ async function fetchVTNPage(url, tokens, seen, out, q) {
     if (tokens.length && !tokens.every((t) => hay.includes(t))) continue;
     if (!ok6m(v.fecha_publicacion || v.fecha_creacion)) continue;
     seen.add(v.id);
+    const rawImg = findImgDeep(v) || getImgFromHtmlById(html, v.id);
     out.push({
       id: `vtn-${v.id}`, title: title || "Vehículo VendeTuNave", source: "VendeTuNave",
       city: String(v.labelCiudad || v.labelDep || "Colombia"), year: Number(v.ano) || 2020,
       km: Number(v.kilometraje) || 0, price: Number(v.precio) || 0,
       permuta: /permuta|parte de pago|recibo/i.test(hay), plate: String(v.placa || "").toUpperCase(),
-      url: buildVtnUrl(v, q), image: getImg(v), note: desc.slice(0, 90).trim(),
+      url: buildVtnUrl(v, q), image: normImg(rawImg, "https://www.vendetunave.co"),
+      note: desc.slice(0, 90).trim(),
     });
   }
 }
@@ -120,9 +152,7 @@ async function searchFC(q, tokens) {
     const kmM = plain.match(/([\d.,]+)\s*km/i);
     const yrM = hay.match(/\b(199\d|20[0-2]\d)\b/);
     const im = ch.match(/data-src="([^"]+)"/i) || ch.match(/<img[^>]+src="([^"]+)"/i);
-    let image = im ? im[1] : "";
-    if (image.startsWith("/")) image = `https://co.fullcarro.com${image}`;
-    if (!image.startsWith("http")) image = "";
+    const image = normImg(im ? im[1] : "", "https://co.fullcarro.com");
     seen.add(link);
     out.push({
       id: `fc-${seen.size}-${yrM ? yrM[1] : 2020}`, title, source: "FullCarro",
