@@ -13,6 +13,12 @@ function cors() {
   };
 }
 
+function slug(s) {
+  return String(s || "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
 function slugToTitle(u) {
   try {
     const p = new URL(u).pathname.split("/").filter(Boolean);
@@ -42,35 +48,56 @@ function getImg(v) {
   return "";
 }
 
-async function searchVTN(q, tokens) {
-  const out = [], seen = new Set();
-  const url = `https://www.vendetunave.co/vehiculos/carrosycamionetas?search=${encodeURIComponent(q)}`;
+function buildVtnUrl(v, fallback) {
+  if (v.url && String(v.url).startsWith("http")) return v.url;
+  const brand = slug(v.labelMarca || v.marca || "");
+  const model = slug(v.labelLinea || v.linea || v.modelo || "");
+  const titleSlug = slug(v.title || "");
+  if (v.id && brand && model && titleSlug) {
+    return `https://www.vendetunave.co/vehiculos/carrosycamionetas/${brand}/${model}/${titleSlug}-${v.id}`;
+  }
+  // Fallback seguro: busca por titulo limpio en VendeTuNave (nunca 404 / 0 resultados)
+  return `https://www.vendetunave.co/vehiculos/carrosycamionetas?search=${encodeURIComponent(v.title || fallback)}`;
+}
+
+async function fetchVTNPage(url, tokens, seen, out, q) {
   const r = await fetch(url, { headers: HEADERS });
-  if (!r.ok) return out;
+  if (!r.ok) return;
   const html = await r.text();
   const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/i);
-  if (!m) return out;
+  if (!m) return;
   const vs = JSON.parse(m[1])?.props?.pageProps?.data?.vehicles || [];
   for (const v of vs) {
     if (v.tipo_moto || seen.has(v.id)) continue;
     const title = String(v.title || "").trim();
     const desc = String(v.descripcion || "");
-    const hay = `${title} ${desc}`.toLowerCase();
+    const hay = `${title} ${desc} ${v.labelMarca || ""} ${v.labelLinea || ""}`.toLowerCase();
     if (tokens.length && !tokens.every((t) => hay.includes(t))) continue;
     if (!ok6m(v.fecha_publicacion || v.fecha_creacion)) continue;
-    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    const link = v.id ? `https://www.vendetunave.co/vehiculos/carrosycamionetas/${slug}-${v.id}` : url;
     seen.add(v.id);
     out.push({
-      id: `vtn-${v.id}`, title: title || slugToTitle(link), source: "VendeTuNave",
+      id: `vtn-${v.id}`, title: title || "Vehículo VendeTuNave", source: "VendeTuNave",
       city: String(v.labelCiudad || v.labelDep || "Colombia"), year: Number(v.ano) || 2020,
       km: Number(v.kilometraje) || 0, price: Number(v.precio) || 0,
       permuta: /permuta|parte de pago|recibo/i.test(hay), plate: String(v.placa || "").toUpperCase(),
-      url: link, image: getImg(v), note: desc.slice(0, 90).trim(),
+      url: buildVtnUrl(v, q), image: getImg(v), note: desc.slice(0, 90).trim(),
     });
-    if (out.length >= 16) break;
   }
-  return out;
+}
+
+async function searchVTN(q, tokens) {
+  const out = [], seen = new Set();
+  const enc = encodeURIComponent(q);
+  const parts = q.trim().split(/\s+/);
+  const urls = [
+    `https://www.vendetunave.co/vehiculos/carrosycamionetas?search=${enc}`,
+    `https://www.vendetunave.co/vehiculos/carrosycamionetas?search=${enc}&page=2`,
+  ];
+  if (parts.length >= 2) {
+    urls.push(`https://www.vendetunave.co/vehiculos/carrosycamionetas/${encodeURIComponent(parts[0])}/${encodeURIComponent(parts.slice(1).join("-"))}`);
+  }
+  await Promise.allSettled(urls.map((u) => fetchVTNPage(u, tokens, seen, out, q)));
+  return out.slice(0, 32);
 }
 
 async function searchFC(q, tokens) {
@@ -104,7 +131,7 @@ async function searchFC(q, tokens) {
       permuta: /permuta|parte de pago|recibo/i.test(hay), plate: "", url: link, image,
       note: "Publicado en FullCarro",
     });
-    if (out.length >= 16) break;
+    if (out.length >= 20) break;
   }
   return out;
 }
