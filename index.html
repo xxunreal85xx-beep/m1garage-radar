@@ -1,0 +1,2016 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#060709" />
+  <title>M1 Garage // Radar Pro</title>
+  <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
+  <style>
+    :root {
+      --bg: #050608;
+      --bg-2: #0a0c11;
+      --card: rgba(15, 18, 25, 0.88);
+      --card-solid: #0f1219;
+      --panel: #151923;
+      --line: rgba(255, 255, 255, 0.09);
+      --line-strong: rgba(255, 255, 255, 0.16);
+      --text: #f3f4f6;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --red: #ef4444;
+      --red-dark: #b91c1c;
+      --red-glow: rgba(239, 68, 68, 0.35);
+      --emerald: #10b981;
+      --emerald-bg: rgba(16, 185, 129, 0.14);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --sky: #38bdf8;
+      --sky-bg: rgba(56, 189, 248, 0.14);
+      --plate-yellow: #fbbf24;
+      --radius: 16px;
+      --radius-sm: 12px;
+      --nav-h: 68px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background:
+        radial-gradient(ellipse 80% 45% at 50% -10%, rgba(220, 38, 38, 0.22), transparent 65%),
+        radial-gradient(circle at 90% 25%, rgba(148, 163, 184, 0.08), transparent 40%),
+        linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 0 12px calc(var(--nav-h) + 28px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* Sticky Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 0 -12px 14px;
+      padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
+      background: rgba(6, 7, 9, 0.86);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .logo-wrap {
+      position: relative;
+      width: 58px;
+      height: 58px;
+      border-radius: 16px;
+      background: radial-gradient(circle at 50% 35%, #16181f 0%, #050608 100%);
+      border: 1.5px solid rgba(239,68,68,0.55);
+      box-shadow: 0 0 24px rgba(220,38,38,0.38), inset 0 1px 0 rgba(255,255,255,0.24);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .logo-wrap img {
+      width: 52px;
+      height: 52px;
+      object-fit: contain;
+      display: block;
+      filter: drop-shadow(0 2px 6px rgba(0,0,0,0.65));
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      line-height: 1.1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .brand-title .red { color: var(--red); }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.38);
+      padding: 2px 7px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+
+    .pulse-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--red);
+      box-shadow: 0 0 8px var(--red);
+      animation: pulse 1.6s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Buttons */
+    button, .btn {
+      font-family: inherit;
+      cursor: pointer;
+      border: 0;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: transform 0.12s ease, box-shadow 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+      user-select: none;
+    }
+
+    button:active, .btn:active {
+      transform: translateY(1px) scale(0.985);
+    }
+
+    .btn-ignition {
+      background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.22);
+      box-shadow: 0 6px 20px rgba(220,38,38,0.34), inset 0 1px 0 rgba(255,255,255,0.32);
+    }
+
+    .btn-ignition-sm {
+      padding: 8px 12px;
+      font-size: 12px;
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+
+    .btn-metal {
+      background: linear-gradient(180deg, rgba(36, 42, 56, 0.96) 0%, rgba(20, 24, 33, 0.98) 100%);
+      color: #e5e7eb;
+      font-weight: 600;
+      font-size: 12.5px;
+      padding: 9px 12px;
+      border-radius: 11px;
+      border: 1px solid var(--line-strong);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+    }
+
+    .btn-metal:hover { border-color: rgba(255,255,255,0.28); }
+
+    .btn-wa {
+      background: linear-gradient(180deg, #16a34a 0%, #15803d 100%);
+      color: #fff;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 8px 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.2);
+      box-shadow: 0 4px 12px rgba(22,163,74,0.28);
+    }
+
+    .btn-ghost {
+      background: rgba(255,255,255,0.04);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+    }
+
+    .btn-danger {
+      background: rgba(239,68,68,0.12);
+      color: #fca5a5;
+      border: 1px solid rgba(239,68,68,0.3);
+      padding: 7px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    /* Tab Panels */
+    .tab-panel { display: none; animation: fadeIn 0.2s ease; }
+    .tab-panel.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Cards */
+    .card {
+      background: var(--card);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255,255,255,0.05);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin: 0;
+    }
+
+    .card-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin: 2px 0 0;
+    }
+
+    /* Hero Search Strip */
+    .hero-search {
+      background: linear-gradient(135deg, rgba(220,38,38,0.14) 0%, rgba(15,18,25,0.95) 55%);
+      border-color: rgba(239,68,68,0.3);
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 12px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    input[type="text"], input[type="number"], input[type="url"], select, textarea {
+      width: 100%;
+      background: #080a0e;
+      color: var(--text);
+      border: 1px solid var(--line-strong);
+      border-radius: 11px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .search-box input { padding-left: 38px; font-size: 14.5px; }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: rgba(239,68,68,0.75);
+      box-shadow: 0 0 0 3px rgba(239,68,68,0.16);
+    }
+
+    label.field-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+      letter-spacing: 0.02em;
+    }
+
+    /* Chips */
+    .chips-scroll {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      margin-bottom: 10px;
+      scrollbar-width: none;
+    }
+    .chips-scroll::-webkit-scrollbar { display: none; }
+
+    .chip {
+      flex-shrink: 0;
+      background: rgba(255,255,255,0.05);
+      color: #cbd5e1;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .chip.active {
+      background: rgba(239,68,68,0.18);
+      color: #fecaca;
+      border-color: rgba(239,68,68,0.6);
+      box-shadow: 0 0 12px rgba(239,68,68,0.22);
+    }
+
+    /* Hardware Toggle Switch */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(0,0,0,0.32);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      cursor: pointer;
+    }
+
+    .toggle-text strong { display: block; font-size: 13px; color: #f8fafc; }
+    .toggle-text span { font-size: 11px; color: var(--muted); }
+
+    .switch {
+      position: relative;
+      width: 48px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: #1e2430;
+      border: 1px solid rgba(255,255,255,0.16);
+      transition: 0.2s ease;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      background: #cbd5e1;
+      transition: 0.2s ease;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+    }
+    .switch input:checked + .slider {
+      background: linear-gradient(90deg, #dc2626, #ef4444);
+      border-color: rgba(255,255,255,0.3);
+      box-shadow: 0 0 14px rgba(239,68,68,0.45);
+    }
+    .switch input:checked + .slider::before {
+      transform: translateX(22px);
+      background: #fff;
+    }
+
+    /* Grids */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+
+    /* Collapsible Advanced Filters */
+    .collapse-body { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+    .collapse-body.open { display: block; }
+
+    /* Action Row */
+    .action-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .action-row > * { flex: 1 1 140px; }
+
+    /* Portal Launcher Cards */
+    .portal-grid { display: grid; grid-template-columns: 1fr; gap: 9px; }
+    @media (min-width: 560px) { .portal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+    .portal-card {
+      background: rgba(10, 12, 18, 0.92);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 9px;
+    }
+
+    .portal-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .portal-name { font-size: 13.5px; font-weight: 700; color: #f8fafc; margin: 0; }
+    .portal-desc { font-size: 11.5px; color: var(--muted); margin: 4px 0 0; }
+    .portal-actions { display: flex; gap: 7px; }
+    .portal-actions .btn-metal { flex: 1; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      padding: 3px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .badge-red { background: rgba(239,68,68,0.14); color: #fca5a5; border-color: rgba(239,68,68,0.38); }
+    .badge-green { background: var(--emerald-bg); color: #6ee7b7; border-color: rgba(16,185,129,0.38); }
+    .badge-amber { background: var(--amber-bg); color: #fcd34d; border-color: rgba(245,158,11,0.38); }
+    .badge-sky { background: var(--sky-bg); color: #7dd3fc; border-color: rgba(56,189,248,0.35); }
+    .badge-silver { background: rgba(148,163,184,0.12); color: #cbd5e1; border-color: rgba(148,163,184,0.28); }
+
+    /* KPI Strip */
+    .kpi-card {
+      background: rgba(10, 12, 18, 0.9);
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      padding: 10px;
+      text-align: center;
+    }
+    .kpi-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .kpi-val { font-size: 17px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; color: #f8fafc; }
+    .kpi-val.green { color: #34d399; }
+    .kpi-val.red { color: #f87171; }
+
+    /* Chart Canvas */
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 220px;
+      background: #07090d;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      overflow: hidden;
+    }
+    .chart-wrap canvas { width: 100%; height: 100%; display: block; }
+    .chart-tip {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 8px;
+      background: rgba(6, 7, 9, 0.92);
+      border: 1px solid rgba(239,68,68,0.45);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 11.5px;
+      color: #f8fafc;
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .chart-tip.show { display: flex; }
+
+    /* Vehicle Listing Cards */
+    .car-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .car-card {
+      background: linear-gradient(180deg, rgba(19, 23, 32, 0.95) 0%, rgba(11, 13, 19, 0.98) 100%);
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.3);
+    }
+    .car-card.deal { border-color: rgba(16,185,129,0.42); }
+
+    .car-photo {
+      width: 100%;
+      height: 168px;
+      object-fit: cover;
+      border-radius: 11px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: #07090e;
+      display: block;
+    }
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255,255,255,0.22);
+      border-top-color: #ef4444;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .car-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .car-title { font-size: 14.5px; font-weight: 800; color: #f8fafc; margin: 0; line-height: 1.25; }
+    .car-price { font-size: 16px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .car-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .car-note { font-size: 11.5px; color: var(--muted); }
+    .car-actions { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; border-top: 1px solid rgba(255,255,255,0.06); }
+    .car-actions .btn-metal, .car-actions .btn-wa { flex: 1 1 auto; }
+
+    /* Colombian License Plate Widget */
+    .plate-preview {
+      margin: 12px auto;
+      width: 210px;
+      height: 82px;
+      background: linear-gradient(180deg, #fcd34d 0%, #f59e0b 100%);
+      border: 4px solid #111827;
+      border-radius: 12px;
+      box-shadow: 0 10px 26px rgba(245,158,11,0.22), inset 0 0 0 2px #111827;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #09090b;
+    }
+    .plate-preview .plate-num {
+      font-size: 32px;
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      line-height: 1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .plate-preview .plate-sub {
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.24em;
+      margin-top: 4px;
+    }
+
+    .service-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(10, 12, 18, 0.92);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 13px;
+      margin-bottom: 9px;
+      color: inherit;
+      text-decoration: none;
+    }
+    .service-card:hover { border-color: rgba(239,68,68,0.45); }
+    .service-left strong { display: block; font-size: 14px; color: #f8fafc; }
+    .service-left span { font-size: 11.5px; color: var(--muted); }
+
+    /* Checklist */
+    .check-progress {
+      height: 7px;
+      border-radius: 999px;
+      background: #171b24;
+      overflow: hidden;
+      margin: 8px 0 12px;
+      border: 1px solid var(--line);
+    }
+    .check-progress > div {
+      height: 100%;
+      background: linear-gradient(90deg, #dc2626, #10b981);
+      width: 0%;
+      transition: width 0.25s ease;
+    }
+
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 11px;
+      background: rgba(255,255,255,0.025);
+      border: 1px solid var(--line);
+      margin-bottom: 7px;
+      cursor: pointer;
+      font-size: 12.5px;
+      color: #e2e8f0;
+    }
+    .check-item input { width: 18px; height: 18px; accent-color: var(--emerald); flex-shrink: 0; }
+    .check-item.done { border-color: rgba(16,185,129,0.4); background: rgba(16,185,129,0.08); color: #a7f3d0; }
+
+    /* Bottom Navigation Bar */
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 50;
+      height: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+      background: rgba(7, 8, 12, 0.94);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-top: 1px solid var(--line-strong);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .nav-btn {
+      background: transparent;
+      color: var(--dim);
+      border-radius: 13px;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 6px 4px;
+      position: relative;
+    }
+    .nav-btn svg { width: 20px; height: 20px; }
+    .nav-btn.active {
+      color: #fff;
+      background: rgba(239,68,68,0.16);
+      border: 1px solid rgba(239,68,68,0.38);
+      box-shadow: 0 0 16px rgba(239,68,68,0.2);
+    }
+    .nav-btn.active svg { color: var(--red); }
+
+    .nav-badge {
+      position: absolute;
+      top: 4px;
+      right: 16%;
+      background: var(--red);
+      color: #fff;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 999px;
+      min-width: 16px;
+      text-align: center;
+    }
+
+    /* Hidden Modal Sheet */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 520px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: #0d1016;
+      border: 1px solid var(--line-strong);
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(var(--nav-h) + 14px + env(safe-area-inset-bottom, 0px));
+      transform: translateX(-50%) translateY(16px);
+      background: rgba(16, 185, 129, 0.96);
+      color: #052e16;
+      font-weight: 800;
+      font-size: 12.5px;
+      padding: 9px 16px;
+      border-radius: 999px;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.45);
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: 0.22s ease;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .file-input-hidden { display: none; }
+
+    .muted-box {
+      background: rgba(255,255,255,0.03);
+      border: 1px dashed var(--line-strong);
+      border-radius: 12px;
+      padding: 11px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .status-line {
+      font-size: 12px;
+      color: #93c5fd;
+      margin-top: 8px;
+      min-height: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo-wrap">
+          <img src="data:image/png;base64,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" alt="M1 Garage" />
+        </div>
+        <div style="min-width:0">
+          <div class="brand-title">
+            <span>M1 <span class="red">GARAGE</span></span>
+            <span class="live-pill"><span class="pulse-dot"></span>Radar Pro</span>
+          </div>
+          <div class="brand-sub">Compra, venta, permuta y placa · Colombia</div>
+        </div>
+      </div>
+      <button type="button" class="btn-ignition btn-ignition-sm" id="btnOpenAdd">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        Agregar
+      </button>
+    </header>
+
+    <!-- TAB 1: RADAR -->
+    <section id="tab-radar" class="tab-panel active">
+      <div class="card hero-search">
+        <div class="search-box">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="fQuery" type="text" placeholder="Busca Mazda 3, Duster, Onix, CX-30..." />
+        </div>
+
+        <div class="chips-scroll" id="presetChips">
+          <button type="button" class="chip" data-preset="mazda3">Mazda 3 · Bogotá</button>
+          <button type="button" class="chip" data-preset="duster">Duster · Permuta</button>
+          <button type="button" class="chip" data-preset="today">Hoy (24h)</button>
+          <button type="button" class="chip" data-preset="medellin">Medellín ≤ $75M</button>
+          <button type="button" class="chip" data-preset="reset">Limpiar</button>
+        </div>
+
+        <label class="toggle-row" for="fPermuta">
+          <div class="toggle-text">
+            <strong>Solo permutas / parte de pago</strong>
+            <span>Filtra negocios donde reciben vehículo</span>
+          </div>
+          <div class="switch">
+            <input id="fPermuta" type="checkbox" />
+            <span class="slider"></span>
+          </div>
+        </label>
+
+        <div class="grid-2">
+          <div>
+            <label class="field-label" for="fCity">Ciudad</label>
+            <select id="fCity">
+              <option value="Bogotá D.C.">Bogotá D.C.</option>
+              <option value="Toda Colombia">Toda Colombia</option>
+              <option value="Medellín">Medellín</option>
+              <option value="Cali">Cali</option>
+              <option value="Barranquilla">Barranquilla</option>
+              <option value="Bucaramanga">Bucaramanga</option>
+              <option value="Pereira">Pereira</option>
+              <option value="Ibagué">Ibagué</option>
+              <option value="Chía">Chía</option>
+              <option value="Cartagena">Cartagena</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="fRecency">Publicados</label>
+            <select id="fRecency">
+              <option value="180" selected>Últimos 6 meses (180d)</option>
+              <option value="90">Últimos 3 meses (90d)</option>
+              <option value="30">Últimos 30 días</option>
+              <option value="7">Últimos 7 días</option>
+              <option value="1">Últimas 24 horas</option>
+              <option value="any">Cualquier fecha</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-top:9px; display:flex; justify-content:space-between; align-items:center;">
+          <button type="button" class="btn-ghost" id="btnToggleAdv">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+            Filtros avanzados
+          </button>
+          <span id="filterSummary" style="font-size:11px; color:var(--muted);">Bogotá · Recientes</span>
+        </div>
+
+        <div class="collapse-body" id="advFilters">
+          <div class="grid-2">
+            <div>
+              <label class="field-label" for="fBrand">Marca</label>
+              <select id="fBrand">
+                <option value="">Todas</option>
+                <option>Mazda</option><option>Renault</option><option>Chevrolet</option>
+                <option>Toyota</option><option>Volkswagen</option><option>Nissan</option>
+                <option>Kia</option><option>Hyundai</option><option>Ford</option>
+                <option>Suzuki</option><option>Peugeot</option><option>Audi</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="fTrans">Transmisión</label>
+              <select id="fTrans">
+                <option value="">Cualquiera</option>
+                <option value="auto">Automática</option>
+                <option value="manual">Mecánica</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="fYearMin">Año desde</label>
+              <input id="fYearMin" type="number" value="2016" min="1995" max="2027" />
+            </div>
+            <div>
+              <label class="field-label" for="fYearMax">Año hasta</label>
+              <input id="fYearMax" type="number" value="2026" min="1995" max="2027" />
+            </div>
+            <div>
+              <label class="field-label" for="fPriceMin">Precio mín (COP)</label>
+              <input id="fPriceMin" type="number" value="30000000" step="1000000" />
+            </div>
+            <div>
+              <label class="field-label" for="fPriceMax">Precio máx (COP)</label>
+              <input id="fPriceMax" type="number" value="90000000" step="1000000" />
+            </div>
+            <div>
+              <label class="field-label" for="fKmMax">Km máximo</label>
+              <input id="fKmMax" type="number" value="100000" step="5000" />
+            </div>
+            <div>
+              <label class="field-label" for="fSort">Ordenar por</label>
+              <select id="fSort">
+                <option value="date_desc">Más recientes</option>
+                <option value="price_asc">Menor precio</option>
+                <option value="price_desc">Mayor precio</option>
+                <option value="km_asc">Menor km</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="action-row">
+          <button type="button" class="btn-ignition" id="btnSearchNow" style="flex:1 1 100%; padding:13px 16px; font-size:14.5px;">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            Buscar carros ahora
+          </button>
+          <button type="button" class="btn-metal" id="btnOpenTop3">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            Abrir Top 3
+          </button>
+          <button type="button" class="btn-metal" id="btnImportJson1">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+            Cargar JSON
+          </button>
+        </div>
+        <div class="status-line" id="radarStatus"></div>
+      </div>
+
+      <div class="card" id="quickResultsCard">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Carros encontrados</h2>
+            <p class="card-sub" id="quickResultsSub">Mostrando lo que coincide con tu búsqueda</p>
+          </div>
+          <span class="badge badge-green" id="quickResultsBadge">0</span>
+        </div>
+        <div class="car-list" id="quickCarList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Lanzador en vivo por portal</h2>
+            <p class="card-sub">Tus filtros se aplican automáticamente al abrir cada portal.</p>
+          </div>
+          <span class="badge badge-red">8 activos</span>
+        </div>
+        <div class="portal-grid" id="portalLaunchers"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: AUTOS / OPORTUNIDADES -->
+    <section id="tab-autos" class="tab-panel">
+      <div class="grid-3" style="margin-bottom:10px;">
+        <div class="kpi-card">
+          <div class="kpi-label">En radar</div>
+          <div class="kpi-val" id="kpiCount">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Promedio</div>
+          <div class="kpi-val" id="kpiAvg">$0M</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Gangas ≤-8%</div>
+          <div class="kpi-val green" id="kpiDeals">0</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Mapa Precio vs. Km</h2>
+            <p class="card-sub">Toca un punto: <span style="color:#34d399;">verde</span> = ganga · <span style="color:#f87171;">rojo</span> = permuta · gris = normal</p>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="scatterCanvas"></canvas>
+          <div class="chart-tip" id="chartTip"></div>
+        </div>
+      </div>
+
+      <div class="card" style="padding:12px;">
+        <div class="grid-2" style="margin-bottom:8px;">
+          <select id="listCityFilter">
+            <option value="all">Todas las ciudades</option>
+          </select>
+          <select id="listSort">
+            <option value="recent">Más recientes</option>
+            <option value="price_asc">Precio: menor a mayor</option>
+            <option value="deal">Mejor oportunidad (%)</option>
+            <option value="km_asc">Menor kilometraje</option>
+          </select>
+        </div>
+        <div class="chips-scroll" id="sourceFilterChips">
+          <button type="button" class="chip active" data-src="all">Todos</button>
+          <button type="button" class="chip" data-src="permuta">Solo Permuta</button>
+          <button type="button" class="chip" data-src="VendeTuNave">VendeTuNave</button>
+          <button type="button" class="chip" data-src="FullCarro">FullCarro</button>
+          <button type="button" class="chip" data-src="TuCarro">TuCarro</button>
+          <button type="button" class="chip" data-src="CarroYa">CarroYa</button>
+        </div>
+        <div class="car-list" id="carList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: PLACA & PAGOS -->
+    <section id="tab-placa" class="tab-panel">
+      <div class="card hero-search">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Identificador de placa y pagos</h2>
+            <p class="card-sub">Ingresa la placa, cópiala y salta directo a validar o pagar.</p>
+          </div>
+          <span class="badge badge-amber">Colombia</span>
+        </div>
+
+        <div class="plate-preview">
+          <div class="plate-num" id="platePreview">ABC 123</div>
+          <div class="plate-sub">COLOMBIA</div>
+        </div>
+
+        <div style="display:flex; gap:8px; margin-bottom:10px;">
+          <input id="plateInput" type="text" maxlength="7" placeholder="Ej: ABC123" style="text-transform:uppercase; font-weight:800; letter-spacing:0.12em; text-align:center;" />
+          <button type="button" class="btn-ignition" id="btnCopyPlate" style="flex-shrink:0;">Copiar</button>
+        </div>
+        <div id="plateTypeHint" style="font-size:11.5px; color:var(--muted); text-align:center;">Placa particular/servicio según licencia de tránsito</div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title" style="margin-bottom:10px;">Redirección directa oficial</h2>
+
+        <a class="service-card" href="https://www.runt.gov.co/" target="_blank" rel="noopener">
+          <div class="service-left">
+            <strong>RUNT 2.0 Oficial</strong>
+            <span>SOAT, RTM, prendas y estado legal · Requiere placa + cédula</span>
+          </div>
+          <span class="badge badge-green">GRATIS</span>
+        </a>
+
+        <a class="service-card" href="https://simit.fcm.org.co" target="_blank" rel="noopener">
+          <div class="service-left">
+            <strong>SIMIT Multas y Comparendos</strong>
+            <span>Consulta comparendos y paga en línea antes del traspaso</span>
+          </div>
+          <span class="badge badge-sky">PAGO / GRATIS</span>
+        </a>
+
+        <a class="service-card" href="https://certificar.co/" target="_blank" rel="noopener">
+          <div class="service-left">
+            <strong>CertifiCar Historial</strong>
+            <span>Antecedentes, embargos, siniestros y alertas de robo</span>
+          </div>
+          <span class="badge badge-amber">$27.900</span>
+        </a>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Checklist anti-estafa</h2>
+            <p class="card-sub">Marca cada punto antes de girar un solo peso.</p>
+          </div>
+          <span class="badge badge-silver" id="chkCount">0/6</span>
+        </div>
+        <div class="check-progress"><div id="chkBar"></div></div>
+        <div id="checklistBox"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: BOT & INFO -->
+    <section id="tab-bot" class="tab-panel">
+      <div class="card hero-search">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Estado del Bot Telegram</h2>
+            <p class="card-sub">@M1GarageRadar_bot · Alertas automáticas activas</p>
+          </div>
+          <span class="badge badge-green">ONLINE</span>
+        </div>
+        <div class="grid-2" style="margin-bottom:10px;">
+          <div class="kpi-card">
+            <div class="kpi-label">Activos en bot</div>
+            <div class="kpi-val green" style="font-size:14px;">VendeTuNave + FullCarro</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Filtro antigüedad</div>
+            <div class="kpi-val" style="font-size:14px;">Máx 180 días</div>
+          </div>
+        </div>
+        <div class="action-row">
+          <button type="button" class="btn-ignition" id="btnImportJson2">Cargar resultados_radar.json</button>
+          <button type="button" class="btn-metal" id="btnCopyAppUrl">Copiar link Mini App</button>
+        </div>
+        <div class="status-line" id="botStatus"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title" style="margin-bottom:6px;">Reglas inteligentes activas</h2>
+        <div class="muted-box">
+          • <strong>Cruce entre portales:</strong> agrupa el mismo carro publicado en distintos sitios y marca diferencia de precio.<br />
+          • <strong>Sin repetidos:</strong> huella anti-clones y base SQLite.<br />
+          • <strong>Vigencia máxima:</strong> descarta publicaciones con más de 6 meses (180 días).<br />
+          • <strong>Nota portales:</strong> TuCarro bloquea scrapers (403 API anónima); Kavak salió de Colombia en 2024.
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title" style="margin-bottom:10px;">Directorio rápido de portales</h2>
+        <div id="portalDirectory"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- BOTTOM NAVIGATION -->
+  <nav class="bottom-nav" aria-label="Navegación principal">
+    <button type="button" class="nav-btn active" data-tab="radar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-4"/></svg>
+      <span>Radar</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="autos">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17H3v-5l2-5h14l2 5v5h-2"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="17.5" r="2.5"/></svg>
+      <span>Autos</span>
+      <span class="nav-badge" id="navCount">14</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="placa">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+      <span>Placa</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="bot">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 8V4M8 14h.01M16 14h.01"/></svg>
+      <span>Bot</span>
+    </button>
+  </nav>
+
+  <!-- HIDDEN FILE INPUT FOR JSON -->
+  <input id="jsonFileInput" type="file" accept=".json,application/json" class="file-input-hidden" />
+
+  <!-- ADD / EDIT MODAL (strictly hidden until opened) -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-sheet">
+      <div class="card-header">
+        <h3 class="card-title" id="modalTitle">Agregar aviso al radar</h3>
+        <button type="button" class="btn-ghost" id="btnCloseModal">Cerrar</button>
+      </div>
+      <form id="carForm">
+        <input type="hidden" id="mId" />
+        <div style="margin-bottom:9px;">
+          <label class="field-label" for="mTitle">Vehículo (marca, línea, versión)</label>
+          <input id="mTitle" type="text" required placeholder="Ej: Mazda 3 Touring AT 2020" />
+        </div>
+        <div class="grid-2" style="margin-bottom:9px;">
+          <div>
+            <label class="field-label" for="mSource">Portal</label>
+            <select id="mSource">
+              <option>VendeTuNave</option><option>FullCarro</option><option>TuCarro</option>
+              <option>CarroYa</option><option>Facebook Marketplace</option><option>Renew</option>
+              <option>Autoland</option><option>Wcar</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="mCity">Ciudad</label>
+            <input id="mCity" type="text" required value="Bogotá" />
+          </div>
+          <div>
+            <label class="field-label" for="mYear">Año</label>
+            <input id="mYear" type="number" required value="2020" />
+          </div>
+          <div>
+            <label class="field-label" for="mKm">Kilometraje</label>
+            <input id="mKm" type="number" required value="60000" />
+          </div>
+          <div>
+            <label class="field-label" for="mPrice">Precio (COP)</label>
+            <input id="mPrice" type="number" required value="65000000" />
+          </div>
+          <div>
+            <label class="field-label" for="mPlate">Placa (opcional)</label>
+            <input id="mPlate" type="text" placeholder="ABC123" style="text-transform:uppercase;" />
+          </div>
+        </div>
+        <div style="margin-bottom:9px;">
+          <label class="field-label" for="mPhone">WhatsApp vendedor (opcional, ej: 573001234567)</label>
+          <input id="mPhone" type="text" inputmode="numeric" placeholder="573001234567 (si lo pones abre chat directo)" />
+        </div>
+        <div style="margin-bottom:9px;">
+          <label class="field-label" for="mUrl">Enlace del aviso (opcional)</label>
+          <input id="mUrl" type="url" placeholder="https://..." />
+        </div>
+        <div style="margin-bottom:10px;">
+          <label class="field-label" for="mNote">Nota (opcional)</label>
+          <input id="mNote" type="text" placeholder="Ej: Único dueño, negociable" />
+        </div>
+        <label class="toggle-row" for="mPermuta" style="margin-bottom:12px;">
+          <div class="toggle-text">
+            <strong>Acepta permuta / parte de pago</strong>
+          </div>
+          <div class="switch">
+            <input id="mPermuta" type="checkbox" />
+            <span class="slider"></span>
+          </div>
+        </label>
+        <div class="action-row">
+          <button type="button" class="btn-metal" id="btnCancelModal">Cancelar</button>
+          <button type="submit" class="btn-ignition">Guardar en radar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast" id="toast">Listo</div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Safe Telegram WebApp initialization
+      const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+      try {
+        if (tg) {
+          tg.ready();
+          tg.expand();
+          if (tg.setHeaderColor) tg.setHeaderColor('#060709');
+          if (tg.setBackgroundColor) tg.setBackgroundColor('#050608');
+        }
+      } catch (e) {}
+
+      function haptic() {
+        try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+      }
+
+      const PORTALS = [
+        { id: 'tucarro', name: 'TuCarro (MercadoLibre)', tier: 'Top 1 · Permutas', badge: 'badge-red', baseUrl: 'https://carros.tucarro.com.co', desc: 'La más grande de Colombia. Muchos particulares.' },
+        { id: 'carroya', name: 'CarroYa', tier: 'Top 2 · Permutas', badge: 'badge-red', baseUrl: 'https://www.carroya.com', desc: 'Respaldada por El Tiempo. Buen balance.' },
+        { id: 'vendetunave', name: 'VendeTuNave', tier: 'Bot activo', badge: 'badge-green', baseUrl: 'https://www.vendetunave.co/vehiculos/carrosycamionetas', desc: 'Directos de particulares con ciudad y km claros.' },
+        { id: 'fullcarro', name: 'FullCarro', tier: 'Bot activo', badge: 'badge-green', baseUrl: 'https://co.fullcarro.com/', desc: 'Plataforma gratuita con baja competencia.' },
+        { id: 'facebook', name: 'Facebook Marketplace', tier: 'Alto riesgo', badge: 'badge-amber', baseUrl: 'https://www.facebook.com/marketplace/category/vehicles', desc: 'Publicaciones al minuto. Nunca gires anticipos.' },
+        { id: 'renew', name: 'Renew by Renault', tier: 'Certificados', badge: 'badge-silver', baseUrl: 'https://prensa.renault.com.co/prensa/compra-un-vehiculo-usado-con-el-respaldo-de-renault-descubre-renew-by-renault/', desc: 'Reciben parte de pago (hasta 12 años / <200k km).' },
+        { id: 'autoland', name: 'Autoland Usados', tier: 'Certificados', badge: 'badge-silver', baseUrl: 'https://www.autoland.com.co/autos-usados-colombia', desc: 'Inventario certificado (~140 autos). Menor riesgo.' },
+        { id: 'wcar', name: 'Wcar Bogotá', tier: 'Bogotá', badge: 'badge-sky', baseUrl: 'https://wcar.co/guias', desc: 'Compraventa rápida y referencia de precios.' }
+      ];
+
+      const SEED_LISTINGS = [
+        { id: 'ref-1', title: 'Peugeot 2008 1.6 Active', source: 'TuCarro', city: 'Bogotá', year: 2021, km: 35000, price: 55000000, permuta: true, plate: '', url: 'https://carros.tucarro.com.co/bogota-dc/', addedAt: 14, note: 'Precio bajo (bajó de $63M)' },
+        { id: 'ref-2', title: 'Mazda 3 2.0 Touring AT', source: 'TuCarro', city: 'Bogotá', year: 2019, km: 62000, price: 66000000, permuta: false, plate: '', url: 'https://carros.tucarro.com.co/bogota-dc/', addedAt: 13, note: 'Barrios Unidos' },
+        { id: 'ref-3', title: 'Mazda 3 2.0 Touring', source: 'TuCarro', city: 'Bogotá', year: 2017, km: 73500, price: 60900000, permuta: false, plate: '', url: 'https://carros.tucarro.com.co/bogota-dc/', addedAt: 12, note: 'Fontibón' },
+        { id: 'ref-4', title: 'Mazda 3 2.0 Grand Touring LX AT', source: 'TuCarro', city: 'Bogotá', year: 2018, km: 59000, price: 74000000, permuta: false, plate: '', url: 'https://carros.tucarro.com.co/bogota-dc/', addedAt: 11, note: 'Puente Aranda' },
+        { id: 'ref-5', title: 'Renault Duster Expression 1.6', source: 'CarroYa', city: 'Bogotá', year: 2017, km: 154952, price: 45000000, permuta: false, plate: '', url: 'https://www.carroya.com/', addedAt: 10, note: 'Referencia CarroYa' },
+        { id: 'ref-6', title: 'Chevrolet Tracker 1.8 LS MT', source: 'CarroYa', city: 'Bogotá', year: 2018, km: 62430, price: 48000000, permuta: false, plate: '', url: 'https://www.carroya.com/', addedAt: 9, note: 'Referencia CarroYa' },
+        { id: 'ref-7', title: 'Ford Fiesta 1.6 Titanium AT', source: 'CarroYa', city: 'Bogotá', year: 2017, km: 52899, price: 43500000, permuta: false, plate: '', url: 'https://www.carroya.com/', addedAt: 8, note: 'Referencia CarroYa' },
+        { id: 'ref-8', title: 'Nissan X-Trail Exclusive', source: 'CarroYa', city: 'Bogotá', year: 2018, km: 84721, price: 77000000, permuta: false, plate: '', url: 'https://www.carroya.com/', addedAt: 7, note: 'Referencia CarroYa' },
+        { id: 'ref-9', title: 'Renault Sandero 1.6 Zen', source: 'TuCarro', city: 'Bogotá', year: 2022, km: 89000, price: 52000000, permuta: false, plate: '', url: 'https://carros.tucarro.com.co/bogota-dc/', addedAt: 6, note: 'Tunjuelito' },
+        { id: 'ref-10', title: 'Volkswagen T-Cross 1.0T AT', source: 'TuCarro', city: 'Bogotá', year: 2022, km: 57400, price: 71000000, permuta: false, plate: '', url: 'https://carros.tucarro.com.co/bogota-dc/', addedAt: 5, note: 'Usaquén' },
+        { id: 'ref-11', title: 'Nissan Kicks 1.6 Advance', source: 'TuCarro', city: 'Bogotá', year: 2018, km: 68000, price: 64000000, permuta: false, plate: '', url: 'https://carros.tucarro.com.co/bogota-dc/', addedAt: 4, note: 'Fontibón' },
+        { id: 'ref-12', title: 'Chevrolet Onix Premier', source: 'VendeTuNave', city: 'Pereira', year: 2023, km: 45000, price: 54990000, permuta: true, plate: '', url: 'https://www.vendetunave.co/vehiculos/carrosycamionetas', addedAt: 3, note: 'Automático' },
+        { id: 'ref-13', title: 'Mazda 3 Touring AT', source: 'VendeTuNave', city: 'Medellín', year: 2019, km: 75600, price: 65899000, permuta: true, plate: '', url: 'https://www.vendetunave.co/vehiculos/carrosycamionetas', addedAt: 2, note: '2do dueño · También en TuCarro' },
+        { id: 'ref-14', title: 'Mazda 3 Touring AT', source: 'VendeTuNave', city: 'Cali', year: 2020, km: 72600, price: 69800000, permuta: false, plate: '', url: 'https://www.vendetunave.co/vehiculos/carrosycamionetas', addedAt: 1, note: 'Gasolina' }
+      ];
+
+      const CHECKLIST = [
+        { id: 'chk_runt', label: 'Placa + documento verificados en RUNT 2.0 (sin prendas)' },
+        { id: 'chk_simit', label: 'Libre de comparendos o multas en SIMIT' },
+        { id: 'chk_cert', label: 'Historial revisado (CertifiCar $27.900 / aseguradora)' },
+        { id: 'chk_peri', label: 'Peritaje estructural y mecánico independiente' },
+        { id: 'chk_owner', label: 'Vendedor coincide con licencia de tránsito' },
+        { id: 'chk_pay', label: 'Cero anticipos por Nequi/transferencia sin contrato' }
+      ];
+
+      const STORAGE_KEY = 'm1_garage_listings_v2';
+      const CHECK_KEY = 'm1_garage_checks_v2';
+
+      function loadJSON(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (e) { return fallback; }
+      }
+      function saveJSON(key, val) {
+        try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+      }
+
+      let listings = loadJSON(STORAGE_KEY, null);
+      if (!Array.isArray(listings) || listings.length === 0) listings = SEED_LISTINGS.slice();
+      let checks = loadJSON(CHECK_KEY, {});
+      let activeSrcFilter = 'all';
+      let scatterPoints = [];
+
+      const $ = (id) => document.getElementById(id);
+      const fmtCOP = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('es-CO');
+      const fmtM = (n) => '$' + ((Number(n) || 0) / 1e6).toFixed(1) + 'M';
+      const fmtKm = (n) => Math.round(Number(n) || 0).toLocaleString('es-CO') + ' km';
+
+      let toastTimer = null;
+      function toast(msg) {
+        const el = $('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+      }
+
+      // Tabs
+      function switchTab(name) {
+        haptic();
+        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
+        document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
+        const panel = $('tab-' + name);
+        if (panel) panel.classList.add('active');
+        const btn = document.querySelector('.nav-btn[data-tab="' + name + '"]');
+        if (btn) btn.classList.add('active');
+        if (name === 'autos') setTimeout(drawScatter, 40);
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // Build portal search URL
+      function getFilters() {
+        return {
+          q: ($('fQuery').value || '').trim(),
+          brand: $('fBrand').value,
+          city: $('fCity').value,
+          recency: $('fRecency').value,
+          permuta: $('fPermuta').checked,
+          yearMin: $('fYearMin').value,
+          yearMax: $('fYearMax').value,
+          priceMin: $('fPriceMin').value,
+          priceMax: $('fPriceMax').value,
+          kmMax: $('fKmMax').value,
+          trans: $('fTrans').value,
+          sort: $('fSort').value
+        };
+      }
+
+      function buildPortalUrl(portal) {
+        const f = getFilters();
+        const terms = [f.brand, f.q, f.permuta ? 'permuta' : ''].filter(Boolean).join(' ').trim();
+        const citySlug = f.city === 'Bogotá D.C.' ? 'bogota-dc'
+          : f.city === 'Toda Colombia' ? ''
+          : f.city.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '-');
+
+        if (portal.id === 'tucarro') {
+          let u = 'https://carros.tucarro.com.co/';
+          if (citySlug) u += citySlug + '/';
+          if (terms) u += encodeURIComponent(terms.replace(/\s+/g, '-')) + '_';
+          u += 'NoIndex_True';
+          return u;
+        }
+        if (portal.id === 'vendetunave') {
+          let u = 'https://www.vendetunave.co/vehiculos/carrosycamionetas';
+          const q = [f.brand, f.q].filter(Boolean).join(' ');
+          if (q) u += '?search=' + encodeURIComponent(q);
+          return u;
+        }
+        if (portal.id === 'fullcarro') {
+          const q = [f.brand, f.q].filter(Boolean).join(' ');
+          return q ? 'https://co.fullcarro.com/?s=' + encodeURIComponent(q) : portal.baseUrl;
+        }
+        if (portal.id === 'facebook') {
+          const q = [terms || 'carros', f.city !== 'Toda Colombia' ? f.city : ''].filter(Boolean).join(' ');
+          return 'https://www.facebook.com/marketplace/search/?query=' + encodeURIComponent(q);
+        }
+        return portal.baseUrl;
+      }
+
+      function updateFilterSummary() {
+        const f = getFilters();
+        const parts = [f.city];
+        if (f.permuta) parts.push('Permuta');
+        if (f.recency !== 'any') parts.push(f.recency === '1' ? '24h' : f.recency === '180' ? '6 meses' : f.recency === '90' ? '3 meses' : f.recency + 'd');
+        $('filterSummary').textContent = parts.join(' · ');
+      }
+
+      function renderPortals() {
+        const html = PORTALS.map((p) => {
+          const url = buildPortalUrl(p);
+          return (
+            '<div class="portal-card">' +
+              '<div>' +
+                '<div class="portal-top">' +
+                  '<h3 class="portal-name">' + p.name + '</h3>' +
+                  '<span class="badge ' + p.badge + '">' + p.tier + '</span>' +
+                '</div>' +
+                '<p class="portal-desc">' + p.desc + '</p>' +
+              '</div>' +
+              '<div class="portal-actions">' +
+                '<a class="btn-metal" href="' + url + '" target="_blank" rel="noopener">Abrir portal ↗</a>' +
+                '<button type="button" class="btn-ghost" data-copy="' + url.replace(/"/g, '&quot;') + '" title="Copiar enlace">Copiar</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+        $('portalLaunchers').innerHTML = html;
+        $('portalDirectory').innerHTML = html;
+        document.querySelectorAll('[data-copy]').forEach((b) => {
+          b.addEventListener('click', () => copyText(b.dataset.copy, 'Enlace copiado'));
+        });
+      }
+
+      function copyText(txt, msg) {
+        haptic();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(() => toast(msg || 'Copiado')).catch(() => fallbackCopy(txt, msg));
+        } else {
+          fallbackCopy(txt, msg);
+        }
+      }
+      function fallbackCopy(txt, msg) {
+        const ta = document.createElement('textarea');
+        ta.value = txt;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); toast(msg || 'Copiado'); } catch (e) { toast('Copia manualmente'); }
+        document.body.removeChild(ta);
+      }
+
+      // Filter inputs listeners
+      ['fQuery', 'fBrand', 'fCity', 'fRecency', 'fPermuta', 'fYearMin', 'fYearMax', 'fPriceMin', 'fPriceMax', 'fKmMax', 'fTrans', 'fSort'].forEach((id) => {
+        const el = $(id);
+        el.addEventListener('input', () => { updateFilterSummary(); renderPortals(); renderQuickResults(); });
+        el.addEventListener('change', () => { updateFilterSummary(); renderPortals(); renderQuickResults(); });
+      });
+
+      $('btnToggleAdv').addEventListener('click', () => {
+        haptic();
+        $('advFilters').classList.toggle('open');
+      });
+
+      // Presets
+      document.querySelectorAll('#presetChips .chip').forEach((ch) => {
+        ch.addEventListener('click', () => {
+          haptic();
+          const p = ch.dataset.preset;
+          document.querySelectorAll('#presetChips .chip').forEach((c) => c.classList.remove('active'));
+          if (p !== 'reset') ch.classList.add('active');
+          if (p === 'mazda3') {
+            $('fBrand').value = 'Mazda'; $('fQuery').value = '3 Touring'; $('fCity').value = 'Bogotá D.C.'; $('fPermuta').checked = false; $('fPriceMax').value = 90000000;
+          } else if (p === 'duster') {
+            $('fBrand').value = 'Renault'; $('fQuery').value = 'Duster'; $('fCity').value = 'Bogotá D.C.'; $('fPermuta').checked = true;
+          } else if (p === 'today') {
+            $('fRecency').value = '1';
+          } else if (p === 'medellin') {
+            $('fCity').value = 'Medellín'; $('fPriceMax').value = 75000000;
+          } else if (p === 'reset') {
+            $('fBrand').value = ''; $('fQuery').value = ''; $('fCity').value = 'Bogotá D.C.'; $('fRecency').value = '180'; $('fPermuta').checked = false; $('fPriceMax').value = 90000000;
+          }
+          updateFilterSummary();
+          renderPortals();
+          toast(p === 'reset' ? 'Filtros limpios' : 'Filtro aplicado');
+        });
+      });
+
+      $('btnOpenTop3').addEventListener('click', () => {
+        haptic();
+        const top = PORTALS.slice(0, 3);
+        top.forEach((p, idx) => {
+          setTimeout(() => window.open(buildPortalUrl(p), '_blank', 'noopener'), idx * 180);
+        });
+        toast('Abriendo Top 3 portales');
+      });
+
+      // Vehicles list & KPIs
+      function populateCityDropdown() {
+        const cur = $('listCityFilter').value;
+        const cities = Array.from(new Set(listings.map((x) => (x.city || '').trim()).filter(Boolean))).sort();
+        $('listCityFilter').innerHTML = '<option value="all">Todas las ciudades</option>' +
+          cities.map((c) => '<option value="' + c.replace(/"/g, '&quot;') + '">' + c + '</option>').join('');
+        if (cities.includes(cur)) $('listCityFilter').value = cur;
+      }
+
+      function getFilteredListings() {
+        const city = $('listCityFilter').value;
+        const sort = $('listSort').value;
+        let arr = listings.filter((x) => {
+          if (city !== 'all' && x.city !== city) return false;
+          if (activeSrcFilter === 'permuta' && !x.permuta) return false;
+          if (activeSrcFilter !== 'all' && activeSrcFilter !== 'permuta' && (x.source || '').toLowerCase() !== activeSrcFilter.toLowerCase()) return false;
+          return true;
+        });
+        if (sort === 'price_asc') arr.sort((a, b) => a.price - b.price);
+        else if (sort === 'km_asc') arr.sort((a, b) => a.km - b.km);
+        else if (sort === 'deal') arr.sort((a, b) => a.price - b.price);
+        else arr.sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+        return arr;
+      }
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+      }
+
+
+      function buildCarCardHtml(c, avg) {
+        const pct = avg > 0 ? Math.round(((c.price - avg) / avg) * 100) : 0;
+        const isDeal = pct <= -8;
+        const pctBadge = avg > 0
+          ? '<span class="badge ' + (isDeal ? 'badge-green' : pct >= 8 ? 'badge-red' : 'badge-silver') + '">' + (pct > 0 ? '+' : '') + pct + '% vs prom</span>'
+          : '';
+        const waText = encodeURIComponent(
+          'Hola, me interesa este vehículo:\n🚗 ' + c.title + ' (' + c.year + ')\n' +
+          '📍 ' + c.city + ' · ' + fmtKm(c.km) + '\n' +
+          '💰 ' + fmtCOP(c.price) + (c.permuta ? ' · Acepta permuta' : '') + '\n' +
+          (c.url ? '🔗 ' + c.url : '') + '\nVía M1 Garage Radar'
+        );
+        const cleanPhone = String(c.phone || '').replace(/\D/g, '');
+        const waHref = cleanPhone
+          ? 'https://wa.me/' + cleanPhone + '?text=' + waText
+          : 'https://wa.me/?text=' + waText;
+        const waLabel = cleanPhone ? 'WhatsApp directo' : 'WhatsApp';
+        const safeUrl = c.url && /^https?:\/\//i.test(c.url) ? c.url : 'https://www.vendetunave.co/vehiculos/carrosycamionetas';
+        const photoHtml = c.image && /^https?:\/\//i.test(c.image)
+          ? '<img class="car-photo" src="' + escapeHtml(c.image) + '" alt="' + escapeHtml(c.title) + '" loading="lazy" onerror="this.style.display=\'none\'" />'
+          : '';
+        return (
+          '<article class="car-card ' + (isDeal ? 'deal' : '') + '">' +
+            photoHtml +
+            '<div class="car-head">' +
+              '<h3 class="car-title">' + escapeHtml(c.title) + '</h3>' +
+              '<div class="car-price">' + fmtCOP(c.price) + '</div>' +
+            '</div>' +
+            '<div class="car-meta">' +
+              '<span class="badge badge-sky">' + escapeHtml(c.source) + '</span>' +
+              '<span class="badge badge-silver">' + escapeHtml(c.city) + '</span>' +
+              '<span class="badge badge-silver">' + escapeHtml(c.year) + '</span>' +
+              '<span class="badge badge-silver">' + fmtKm(c.km) + '</span>' +
+              (c.permuta ? '<span class="badge badge-red">PERMUTA</span>' : '') +
+              pctBadge +
+            '</div>' +
+            (c.note ? '<div class="car-note">' + escapeHtml(c.note) + '</div>' : '') +
+            '<div class="car-actions">' +
+              '<a class="btn-metal" href="' + safeUrl + '" target="_blank" rel="noopener">Ver aviso ↗</a>' +
+              '<a class="btn-wa" href="' + waHref + '" target="_blank" rel="noopener">' + waLabel + '</a>' +
+            '</div>' +
+          '</article>'
+        );
+      }
+
+      function renderQuickResults() {
+        const box = $('quickCarList');
+        if (!box) return;
+        const f = getFilters();
+        const q = (f.q || '').toLowerCase();
+        const brand = (f.brand || '').toLowerCase();
+        const cityNorm = f.city === 'Bogotá D.C.' ? 'bogotá' : f.city === 'Toda Colombia' ? '' : f.city.toLowerCase();
+        const matches = listings.filter((c) => {
+          const hay = (c.title + ' ' + c.note + ' ' + c.source).toLowerCase();
+          if (brand && !hay.includes(brand)) return false;
+          if (q && !q.split(/\s+/).every((tok) => hay.includes(tok))) return false;
+          if (cityNorm && !(c.city || '').toLowerCase().includes(cityNorm)) return false;
+          if (f.permuta && !c.permuta) return false;
+          return true;
+        });
+        const avg = matches.length ? matches.reduce((s, x) => s + (Number(x.price) || 0), 0) / matches.length : 0;
+        $('quickResultsBadge').textContent = matches.length;
+        $('quickResultsSub').textContent = matches.length
+          ? matches.length + ' coinciden en tu radar'
+          : 'Sin coincidencias locales — prueba "Abrir Top 3" o cambia ciudad';
+        if (matches.length) {
+          box.innerHTML = matches.slice(0, 6).map((c) => buildCarCardHtml(c, avg)).join('');
+        } else {
+          const qLabel = [f.brand, f.q].filter(Boolean).join(' ').trim() || 'tu búsqueda';
+          const tc = PORTALS.find((x) => x.id === 'tucarro');
+          const vtn = PORTALS.find((x) => x.id === 'vendetunave');
+          const cy = PORTALS.find((x) => x.id === 'carroya');
+          const fc = PORTALS.find((x) => x.id === 'fullcarro');
+          const fb = PORTALS.find((x) => x.id === 'facebook');
+          box.innerHTML =
+            '<div class="muted-box" style="text-align:left; border-color: rgba(239,68,68,0.45); background: rgba(220,38,38,0.08);">' +
+              '<div style="font-weight:800; color:#f8fafc; margin-bottom:4px;">Sin copias guardadas de «' + escapeHtml(qLabel) + '» en tus ' + listings.length + ' avisos locales</div>' +
+              '<div style="font-size:11.5px; color:#cbd5e1; margin-bottom:10px;">Abre la búsqueda en vivo ya filtrada (límite bot: 6 meses) o importa <strong>resultados_radar.json</strong>:</div>' +
+              '<div style="display:grid; grid-template-columns:1fr 1fr; gap:7px;">' +
+                '<a class="btn-ignition" style="font-size:12px; padding:9px;" href="' + buildPortalUrl(tc) + '" target="_blank" rel="noopener">TuCarro ↗</a>' +
+                '<a class="btn-metal" style="font-size:12px; padding:9px;" href="' + buildPortalUrl(vtn) + '" target="_blank" rel="noopener">VendeTuNave ↗</a>' +
+                '<a class="btn-metal" style="font-size:12px; padding:9px;" href="' + buildPortalUrl(cy) + '" target="_blank" rel="noopener">CarroYa ↗</a>' +
+                '<a class="btn-metal" style="font-size:12px; padding:9px;" href="' + buildPortalUrl(fc) + '" target="_blank" rel="noopener">FullCarro ↗</a>' +
+              '</div>' +
+              '<a class="btn-metal" style="display:flex; width:100%; margin-top:7px; font-size:12px; padding:9px; box-sizing:border-box;" href="' + buildPortalUrl(fb) + '" target="_blank" rel="noopener">Buscar en Facebook Marketplace ↗</a>' +
+            '</div>';
+        }
+      }
+
+      function renderCars() {
+        populateCityDropdown();
+        $('navCount').textContent = listings.length;
+        const arr = getFilteredListings();
+        const avg = arr.length ? arr.reduce((s, x) => s + (Number(x.price) || 0), 0) / arr.length : 0;
+        const deals = arr.filter((x) => avg > 0 && ((x.price - avg) / avg) <= -0.08).length;
+
+        $('kpiCount').textContent = arr.length;
+        $('kpiAvg').textContent = avg ? fmtM(avg) : '$0M';
+        $('kpiDeals').textContent = deals;
+
+        if (!arr.length) {
+          $('carList').innerHTML = '<div class="muted-box" style="text-align:center;">No hay vehículos con este filtro.</div>';
+          drawScatter();
+          return;
+        }
+
+        $('carList').innerHTML = arr.map((c) => {
+          const pct = avg > 0 ? Math.round(((c.price - avg) / avg) * 100) : 0;
+          const isDeal = pct <= -8;
+          const pctBadge = avg > 0
+            ? '<span class="badge ' + (isDeal ? 'badge-green' : pct >= 8 ? 'badge-red' : 'badge-silver') + '">' + (pct > 0 ? '+' : '') + pct + '% vs prom</span>'
+            : '';
+          const waText = encodeURIComponent(
+            'Hola, me interesa este vehículo:\n🚗 ' + c.title + ' (' + c.year + ')\n' +
+            '📍 ' + c.city + ' · ' + fmtKm(c.km) + '\n' +
+            '💰 ' + fmtCOP(c.price) + (c.permuta ? ' · Acepta permuta' : '') + '\n' +
+            (c.url ? '🔗 ' + c.url : '') + '\nVía M1 Garage Radar'
+          );
+          const cleanPhone = String(c.phone || '').replace(/\D/g, '');
+          const waHref = cleanPhone
+            ? 'https://wa.me/' + cleanPhone + '?text=' + waText
+            : 'https://wa.me/?text=' + waText;
+          const waLabel = cleanPhone ? 'WhatsApp directo' : 'WhatsApp';
+          const safeUrl = c.url && /^https?:\/\//i.test(c.url) ? c.url : 'https://www.vendetunave.co/vehiculos/carrosycamionetas';
+          return (
+            '<article class="car-card ' + (isDeal ? 'deal' : '') + '">' +
+              (c.image && /^https?:\/\//i.test(c.image) ? '<img class="car-photo" src="' + escapeHtml(c.image) + '" alt="' + escapeHtml(c.title) + '" loading="lazy" onerror="this.style.display=\'none\'" />' : '') +
+              '<div class="car-head">' +
+                '<h3 class="car-title">' + escapeHtml(c.title) + '</h3>' +
+                '<div class="car-price">' + fmtCOP(c.price) + '</div>' +
+              '</div>' +
+              '<div class="car-meta">' +
+                '<span class="badge badge-sky">' + escapeHtml(c.source) + '</span>' +
+                '<span class="badge badge-silver">' + escapeHtml(c.city) + '</span>' +
+                '<span class="badge badge-silver">' + escapeHtml(c.year) + '</span>' +
+                '<span class="badge badge-silver">' + fmtKm(c.km) + '</span>' +
+                (c.permuta ? '<span class="badge badge-red">PERMUTA</span>' : '') +
+                pctBadge +
+              '</div>' +
+              (c.note ? '<div class="car-note">' + escapeHtml(c.note) + '</div>' : '') +
+              '<div class="car-actions">' +
+                '<a class="btn-metal" href="' + safeUrl + '" target="_blank" rel="noopener">Ver aviso ↗</a>' +
+                '<a class="btn-wa" href="' + waHref + '" target="_blank" rel="noopener">' + waLabel + '</a>' +
+                '<button type="button" class="btn-ghost" data-edit="' + escapeHtml(c.id) + '">Editar</button>' +
+                '<button type="button" class="btn-danger" data-del="' + escapeHtml(c.id) + '">×</button>' +
+              '</div>' +
+            '</article>'
+          );
+        }).join('');
+
+        document.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => openModal(b.dataset.edit)));
+        document.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => deleteCar(b.dataset.del)));
+        drawScatter();
+      }
+
+      // Native HTML5 Canvas Scatter Chart (100% offline, crisp DPR)
+      function drawScatter() {
+        const canvas = $('scatterCanvas');
+        if (!canvas) return;
+        const rect = canvas.parentElement.getBoundingClientRect();
+        if (rect.width < 20) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(rect.width * dpr);
+        canvas.height = Math.floor(rect.height * dpr);
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+
+        const W = rect.width;
+        const H = rect.height;
+        const pad = { l: 42, r: 16, t: 18, b: 28 };
+        ctx.clearRect(0, 0, W, H);
+
+        const arr = getFilteredListings();
+        if (!arr.length) {
+          scatterPoints = [];
+          return;
+        }
+        const avg = arr.reduce((s, x) => s + (Number(x.price) || 0), 0) / arr.length;
+        const kms = arr.map((x) => Number(x.km) || 0);
+        const prices = arr.map((x) => Number(x.price) || 0);
+        const minKm = Math.max(0, Math.min(...kms) - 8000);
+        const maxKm = Math.max(...kms) + 10000;
+        const minP = Math.max(0, Math.min(...prices) - 5e6);
+        const maxP = Math.max(...prices) + 5e6;
+
+        // Grid
+        ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+        ctx.lineWidth = 1;
+        ctx.font = '10px -apple-system, sans-serif';
+        ctx.fillStyle = '#94a3b8';
+
+        for (let i = 0; i <= 3; i++) {
+          const y = pad.t + ((H - pad.t - pad.b) * i) / 3;
+          ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+          const valP = maxP - ((maxP - minP) * i) / 3;
+          ctx.fillText('$' + Math.round(valP / 1e6) + 'M', 6, y + 3);
+        }
+        for (let i = 0; i <= 3; i++) {
+          const x = pad.l + ((W - pad.l - pad.r) * i) / 3;
+          const valK = minKm + ((maxKm - minKm) * i) / 3;
+          ctx.fillText(Math.round(valK / 1000) + 'k', x - 8, H - 9);
+        }
+
+        // Average line
+        const avgY = pad.t + (1 - (avg - minP) / Math.max(1, maxP - minP)) * (H - pad.t - pad.b);
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = 'rgba(239,68,68,0.45)';
+        ctx.beginPath(); ctx.moveTo(pad.l, avgY); ctx.lineTo(W - pad.r, avgY); ctx.stroke();
+        ctx.restore();
+
+        // Points
+        scatterPoints = arr.map((c) => {
+          const px = pad.l + ((c.km - minKm) / Math.max(1, maxKm - minKm)) * (W - pad.l - pad.r);
+          const py = pad.t + (1 - (c.price - minP) / Math.max(1, maxP - minP)) * (H - pad.t - pad.b);
+          const isDeal = avg > 0 && ((c.price - avg) / avg) <= -0.08;
+          const col = isDeal ? '#10b981' : c.permuta ? '#ef4444' : '#cbd5e1';
+          ctx.beginPath();
+          ctx.arc(px, py, isDeal ? 6.5 : 5.5, 0, Math.PI * 2);
+          ctx.fillStyle = col;
+          ctx.shadowColor = col;
+          ctx.shadowBlur = isDeal ? 10 : 5;
+          ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = '#050608';
+          ctx.stroke();
+          return { x: px, y: py, car: c };
+        });
+      }
+
+      $('scatterCanvas').addEventListener('click', (ev) => {
+        const rect = ev.target.getBoundingClientRect();
+        const mx = ev.clientX - rect.left;
+        const my = ev.clientY - rect.top;
+        let best = null, bestD = 26;
+        scatterPoints.forEach((pt) => {
+          const d = Math.hypot(pt.x - mx, pt.y - my);
+          if (d < bestD) { bestD = d; best = pt; }
+        });
+        const tip = $('chartTip');
+        if (best) {
+          haptic();
+          tip.innerHTML = '<span><strong>' + escapeHtml(best.car.title) + '</strong> · ' + fmtKm(best.car.km) + '</span><span style="color:#6ee7b7;font-weight:800;">' + fmtCOP(best.car.price) + '</span>';
+          tip.classList.add('show');
+        } else {
+          tip.classList.remove('show');
+        }
+      });
+
+      $('listCityFilter').addEventListener('change', renderCars);
+      $('listSort').addEventListener('change', renderCars);
+      document.querySelectorAll('#sourceFilterChips .chip').forEach((ch) => {
+        ch.addEventListener('click', () => {
+          haptic();
+          document.querySelectorAll('#sourceFilterChips .chip').forEach((c) => c.classList.remove('active'));
+          ch.classList.add('active');
+          activeSrcFilter = ch.dataset.src;
+          renderCars();
+        });
+      });
+
+      // Modal Add / Edit
+      function openModal(id) {
+        haptic();
+        const existing = id ? listings.find((x) => x.id === id) : null;
+        $('modalTitle').textContent = existing ? 'Editar vehículo' : 'Agregar aviso al radar';
+        $('mId').value = existing ? existing.id : '';
+        $('mTitle').value = existing ? existing.title : '';
+        $('mSource').value = existing ? existing.source : 'VendeTuNave';
+        $('mCity').value = existing ? existing.city : 'Bogotá';
+        $('mYear').value = existing ? existing.year : 2020;
+        $('mKm').value = existing ? existing.km : 60000;
+        $('mPrice').value = existing ? existing.price : 65000000;
+        $('mPlate').value = existing ? (existing.plate || '') : '';
+        $('mPhone').value = existing ? (existing.phone || '') : '';
+        $('mUrl').value = existing ? (existing.url || '') : '';
+        $('mNote').value = existing ? (existing.note || '') : '';
+        $('mPermuta').checked = existing ? !!existing.permuta : false;
+        $('modalBackdrop').classList.add('open');
+      }
+      function closeModal() { $('modalBackdrop').classList.remove('open'); }
+      function deleteCar(id) {
+        haptic();
+        listings = listings.filter((x) => x.id !== id);
+        saveJSON(STORAGE_KEY, listings);
+        renderCars();
+        toast('Vehículo eliminado');
+      }
+
+      $('btnOpenAdd').addEventListener('click', () => openModal(null));
+      $('btnCloseModal').addEventListener('click', closeModal);
+      $('btnCancelModal').addEventListener('click', closeModal);
+      $('modalBackdrop').addEventListener('click', (e) => { if (e.target === $('modalBackdrop')) closeModal(); });
+
+      $('carForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = $('mId').value || 'usr-' + Date.now();
+        const rec = {
+          id,
+          title: $('mTitle').value.trim(),
+          source: $('mSource').value,
+          city: $('mCity').value.trim() || 'Bogotá',
+          year: Number($('mYear').value) || 2020,
+          km: Number($('mKm').value) || 0,
+          price: Number($('mPrice').value) || 0,
+          plate: $('mPlate').value.trim().toUpperCase(),
+          phone: $('mPhone').value.trim(),
+          url: $('mUrl').value.trim(),
+          note: $('mNote').value.trim(),
+          permuta: $('mPermuta').checked,
+          addedAt: Date.now()
+        };
+        const idx = listings.findIndex((x) => x.id === id);
+        if (idx >= 0) listings[idx] = rec; else listings.unshift(rec);
+        saveJSON(STORAGE_KEY, listings);
+        closeModal();
+        renderCars();
+        toast(idx >= 0 ? 'Actualizado' : 'Agregado al radar');
+      });
+
+      // License Plate Preview
+      $('plateInput').addEventListener('input', () => {
+        const clean = $('plateInput').value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+        $('plateInput').value = clean;
+        if (!clean) {
+          $('platePreview').textContent = 'ABC 123';
+          $('plateTypeHint').textContent = 'Ingresa la placa para preparar la consulta';
+          return;
+        }
+        const formatted = clean.length > 3 ? clean.slice(0, 3) + ' ' + clean.slice(3) : clean;
+        $('platePreview').textContent = formatted;
+        const isMoto = /^[A-Z]{3}\d{2}[A-Z]$/.test(clean);
+        $('plateTypeHint').textContent = isMoto
+          ? 'Formato moto detectado · Lista para RUNT y SIMIT'
+          : /^[A-Z]{3}\d{3}$/.test(clean)
+            ? 'Formato carro detectado · Lista para RUNT, SIMIT y CertifiCar'
+            : 'Sigue escribiendo (ej: ABC123 o ABC12D)';
+      });
+      $('btnCopyPlate').addEventListener('click', () => {
+        const val = ($('plateInput').value || '').trim().toUpperCase();
+        if (!val) { toast('Escribe una placa primero'); return; }
+        copyText(val, 'Placa ' + val + ' copiada');
+      });
+
+      // Checklist
+      function renderChecklist() {
+        let done = 0;
+        $('checklistBox').innerHTML = CHECKLIST.map((it) => {
+          const on = !!checks[it.id];
+          if (on) done++;
+          return '<label class="check-item ' + (on ? 'done' : '') + '"><input type="checkbox" data-chk="' + it.id + '" ' + (on ? 'checked' : '') + ' /><span>' + it.label + '</span></label>';
+        }).join('');
+        $('chkCount').textContent = done + '/' + CHECKLIST.length;
+        $('chkBar').style.width = Math.round((done / CHECKLIST.length) * 100) + '%';
+        document.querySelectorAll('[data-chk]').forEach((cb) => {
+          cb.addEventListener('change', () => {
+            haptic();
+            checks[cb.dataset.chk] = cb.checked;
+            saveJSON(CHECK_KEY, checks);
+            renderChecklist();
+      renderQuickResults();
+      async function runLiveSearch() {
+        haptic();
+        const f = getFilters();
+        const q = [f.brand, f.q].filter(Boolean).join(' ').trim();
+        renderQuickResults();
+        $('quickResultsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (!q) {
+          toast(Number($('quickResultsBadge').textContent) > 0 ? $('quickResultsBadge').textContent + ' carros en tu radar' : 'Escribe un carro para buscar');
+          return;
+        }
+        const statusEl = $('radarStatus');
+        const box = $('quickCarList');
+        statusEl.innerHTML = '<span class="spinner" style="vertical-align:middle;margin-right:6px;"></span> Escaneando VendeTuNave y FullCarro en vivo...';
+        try {
+          const url = '/.netlify/functions/buscar?q=' + encodeURIComponent(q)
+            + '&permuta=' + (f.permuta ? '1' : '0')
+            + '&city=' + encodeURIComponent(f.city || '');
+          const res = await fetch(url, { headers: { Accept: 'application/json' } });
+          if (!res.ok) throw new Error('API ' + res.status);
+          const data = await res.json();
+          const liveItems = Array.isArray(data.items) ? data.items : [];
+          if (liveItems.length) {
+            let added = 0;
+            liveItems.forEach((raw, idx) => {
+              const dup = listings.some((x) => (raw.url && x.url === raw.url) || (x.title === raw.title && Number(x.price) === Number(raw.price)));
+              if (!dup) {
+                listings.unshift({ ...raw, addedAt: Date.now() + idx });
+                added++;
+              }
+            });
+            saveJSON(STORAGE_KEY, listings);
+            renderCars();
+            const avg = liveItems.reduce((s, x) => s + (Number(x.price) || 0), 0) / liveItems.length;
+            $('quickResultsBadge').textContent = liveItems.length;
+            $('quickResultsSub').textContent = liveItems.length + ' encontrados en vivo (VendeTuNave + FullCarro · máx 6 meses)';
+            box.innerHTML = liveItems.map((c) => buildCarCardHtml(c, avg)).join('');
+            statusEl.textContent = liveItems.length + ' carros reales encontrados en vivo (' + added + ' nuevos guardados).';
+            toast(liveItems.length + ' carros encontrados en vivo');
+          } else {
+            statusEl.textContent = 'Sin resultados en vivo para «' + q + '» (últimos 6 meses).';
+            toast('0 resultados en vivo');
+          }
+        } catch (err) {
+          statusEl.textContent = 'Búsqueda local aplicada (activa Netlify Functions para escaneo directo en vivo).';
+        }
+      }
+      $('btnSearchNow').addEventListener('click', runLiveSearch);
+          });
+        });
+      }
+
+      // JSON Importer (resultados_radar.json)
+      function triggerImport() { haptic(); $('jsonFileInput').click(); }
+      $('btnImportJson1').addEventListener('click', triggerImport);
+      $('btnImportJson2').addEventListener('click', triggerImport);
+      $('jsonFileInput').addEventListener('change', (ev) => {
+        const file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const data = JSON.parse(String(reader.result || '[]'));
+            const items = Array.isArray(data) ? data : (data.vehicles || data.items || []);
+            if (!Array.isArray(items) || !items.length) throw new Error('Sin avisos');
+            let added = 0;
+            items.forEach((raw, i) => {
+              const title = raw.title || raw.titulo || raw.name || 'Vehículo';
+              const price = Number(raw.price || raw.precio || 0);
+              const url = raw.url || raw.link || '';
+              if (!price) return;
+              const dup = listings.some((x) => (url && x.url === url) || (x.title === title && x.price === price));
+              if (!dup) {
+                listings.unshift({
+                  id: 'bot-' + Date.now() + '-' + i,
+                  title,
+                  source: raw.source || raw.portal || 'Bot Radar',
+                  city: raw.city || raw.ciudad || 'Colombia',
+                  year: Number(raw.year || raw.ano || 2020),
+                  km: Number(raw.km || raw.kilometraje || 0),
+                  price,
+                  permuta: !!(raw.permuta || /permuta|parte de pago/i.test(raw.descripcion || raw.note || '')),
+                  plate: raw.placa || raw.plate || '',
+                  url,
+                  addedAt: Date.now() + i,
+                  note: raw.note || raw.estado || 'Importado del bot'
+                });
+                added++;
+              }
+            });
+            saveJSON(STORAGE_KEY, listings);
+            renderCars();
+            const msg = added + ' avisos nuevos importados del bot';
+            $('radarStatus').textContent = msg;
+            $('botStatus').textContent = msg;
+            toast(msg);
+            switchTab('autos');
+          } catch (err) {
+            $('radarStatus').textContent = 'Error leyendo el JSON: ' + err.message;
+            toast('JSON inválido');
+          }
+          ev.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      $('btnCopyAppUrl').addEventListener('click', () => {
+        copyText('https://m1garage-radar.netlify.app', 'Link Mini App copiado');
+      });
+
+      window.addEventListener('resize', () => {
+        if ($('tab-autos').classList.contains('active')) drawScatter();
+      });
+
+      // Init
+      updateFilterSummary();
+      renderPortals();
+      renderCars();
+      renderChecklist();
+      renderQuickResults();
+      async function runLiveSearch() {
+        haptic();
+        const f = getFilters();
+        const q = [f.brand, f.q].filter(Boolean).join(' ').trim();
+        renderQuickResults();
+        $('quickResultsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (!q) {
+          toast(Number($('quickResultsBadge').textContent) > 0 ? $('quickResultsBadge').textContent + ' carros en tu radar' : 'Escribe un carro para buscar');
+          return;
+        }
+        const statusEl = $('radarStatus');
+        const box = $('quickCarList');
+        statusEl.innerHTML = '<span class="spinner" style="vertical-align:middle;margin-right:6px;"></span> Escaneando VendeTuNave y FullCarro en vivo...';
+        try {
+          const url = '/.netlify/functions/buscar?q=' + encodeURIComponent(q)
+            + '&permuta=' + (f.permuta ? '1' : '0')
+            + '&city=' + encodeURIComponent(f.city || '');
+          const res = await fetch(url, { headers: { Accept: 'application/json' } });
+          if (!res.ok) throw new Error('API ' + res.status);
+          const data = await res.json();
+          const liveItems = Array.isArray(data.items) ? data.items : [];
+          if (liveItems.length) {
+            let added = 0;
+            liveItems.forEach((raw, idx) => {
+              const dup = listings.some((x) => (raw.url && x.url === raw.url) || (x.title === raw.title && Number(x.price) === Number(raw.price)));
+              if (!dup) {
+                listings.unshift({ ...raw, addedAt: Date.now() + idx });
+                added++;
+              }
+            });
+            saveJSON(STORAGE_KEY, listings);
+            renderCars();
+            const avg = liveItems.reduce((s, x) => s + (Number(x.price) || 0), 0) / liveItems.length;
+            $('quickResultsBadge').textContent = liveItems.length;
+            $('quickResultsSub').textContent = liveItems.length + ' encontrados en vivo (VendeTuNave + FullCarro · máx 6 meses)';
+            box.innerHTML = liveItems.map((c) => buildCarCardHtml(c, avg)).join('');
+            statusEl.textContent = liveItems.length + ' carros reales encontrados en vivo (' + added + ' nuevos guardados).';
+            toast(liveItems.length + ' carros encontrados en vivo');
+          } else {
+            statusEl.textContent = 'Sin resultados en vivo para «' + q + '» (últimos 6 meses).';
+            toast('0 resultados en vivo');
+          }
+        } catch (err) {
+          statusEl.textContent = 'Búsqueda local aplicada (activa Netlify Functions para escaneo directo en vivo).';
+        }
+      }
+      $('btnSearchNow').addEventListener('click', runLiveSearch);
+    })();
+  </script>
+</body>
+</html>
