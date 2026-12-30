@@ -128,6 +128,12 @@ async function searchVTN(q, tokens) {
   if (parts.length >= 2) {
     urls.push(`https://www.vendetunave.co/vehiculos/carrosycamionetas/${encodeURIComponent(parts[0])}/${encodeURIComponent(parts.slice(1).join("-"))}`);
   }
+
+  if (parts.length === 1) {
+    urls.push(`https://www.vendetunave.co/vehiculos/carrosycamionetas/${encodeURIComponent(parts[0])}`);
+  }
+  
+  
   await Promise.allSettled(urls.map((u) => fetchVTNPage(u, tokens, seen, out, q)));
   return out.slice(0, 32);
 }
