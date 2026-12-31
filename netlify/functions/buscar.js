@@ -1,23 +1,35 @@
 ```javascript
-// M1 Garage Radar — Netlify Serverless Function: /.netlify/functions/buscar?q=Toyota+Prado
-// Busca en vivo en VendeTuNave y FullCarro (max 180 dias / 6 meses, sin repetidos, FOTOS REALES).
+// M1 Garage Radar - Netlify Serverless Function: /.netlify/functions/buscar?q=Toyota+Prado
+// Sin comillas invertidas (backticks) para evitar errores al pegar o subir desde movil.
+// Fotos reales via CloudFront de VendeTuNave + FullCarro, max 180 dias, timeout 5.5s.
 
-const HEADERS = {
+var HEADERS = {
   "User-Agent":
     "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36",
   "Accept-Language": "es-CO,es;q=0.9",
-  Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
 };
 
-const MAX_DIAS = 180;
+var MAX_DIAS = 180;
+var VTN_CDN = "https://d3bmp4azzreq60.cloudfront.net/fit-in/600x600/";
 
 function corsHeaders() {
   return {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "Content-Type",
     "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "public, max-age=120",
+    "Cache-Control": "public, max-age=120"
   };
+}
+
+async function fetchWithTimeout(url, ms) {
+  var ctrl = new AbortController();
+  var timer = setTimeout(function () { ctrl.abort(); }, ms || 5500);
+  try {
+    return await fetch(url, { headers: HEADERS, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function slugify(str) {
@@ -31,196 +43,158 @@ function slugify(str) {
 
 function slugToTitle(rawUrl) {
   try {
-    const parts = new URL(rawUrl).pathname.split("/").filter(Boolean);
-    const slug = (parts[parts.length - 1] || "").replace(/-\d{3,8}$/, "");
-    const title = slug.replace(/-/g, " ").trim();
+    var parts = new URL(rawUrl).pathname.split("/").filter(Boolean);
+    var slug = (parts[parts.length - 1] || "").replace(/-\d{3,8}$/, "");
+    var title = slug.replace(/-/g, " ").trim();
     return title
-      ? title.replace(/\b\w/g, (m) => m.toUpperCase())
-      : "Vehículo";
-  } catch {
-    return "Vehículo";
+      ? title.replace(/\b\w/g, function (m) { return m.toUpperCase(); })
+      : "Vehiculo";
+  } catch (e) {
+    return "Vehiculo";
   }
 }
 
 function withinSixMonths(dateStr) {
   if (!dateStr) return true;
-  const d = new Date(dateStr);
+  var d = new Date(dateStr);
   if (Number.isNaN(d.getTime())) return true;
-  const days = (Date.now() - d.getTime()) / (1000 * 60 * 60 * 24);
-  return days <= MAX_DIAS;
+  return (Date.now() - d.getTime()) / (1000 * 60 * 60 * 24) <= MAX_DIAS;
 }
 
-function normalizeImgUrl(raw, baseOrigin = "https://www.vendetunave.co") {
+function toVtnCdn(cleanPath) {
+  var c = String(cleanPath || "").replace(/^\/+/, "");
+  if (c.indexOf("vendetunave/") === 0) return VTN_CDN + c;
+  if (c.indexOf("images/") === 0) return VTN_CDN + "vendetunave/" + c;
+  if (c.indexOf("vehiculos/") === 0) return VTN_CDN + "vendetunave/images/" + c;
+  return VTN_CDN + "vendetunave/images/vehiculos/" + c;
+}
+
+function normalizeImgUrl(raw, baseOrigin) {
   if (!raw || typeof raw !== "string") return "";
-  let u = raw.trim().replace(/&amp;/g, "&");
-  if (!u || /^data:/i.test(u)) return "";
-  if (u.startsWith("//")) u = `https:${u}`;
-  else if (u.startsWith("/")) {
-    const clean = u.replace(/^\/+/, "");
-    if (baseOrigin.includes("vendetunave") && /\.(jpe?g|png|webp|avif)(\?|$)/i.test(clean) && !clean.startsWith("_next/")) {
-      if (clean.startsWith("vendetunave/")) u = `https://d3bmp4azzreq60.cloudfront.net/fit-in/600x600/${clean}`;
-      else if (clean.startsWith("images/")) u = `https://d3bmp4azzreq60.cloudfront.net/fit-in/600x600/vendetunave/${clean}`;
-      else if (clean.startsWith("vehiculos/")) u = `https://d3bmp4azzreq60.cloudfront.net/fit-in/600x600/vendetunave/images/${clean}`;
-      else u = `https://d3bmp4azzreq60.cloudfront.net/fit-in/600x600/vendetunave/images/vehiculos/${clean}`;
+  var origin = baseOrigin || "https://www.vendetunave.co";
+  var u = raw.trim().replace(/&amp;/g, "&");
+  if (!u || /^data:/i.test(u) || u.indexOf(" ") !== -1) return "";
+  if (u.indexOf("//") === 0) {
+    u = "https:" + u;
+  } else if (u.indexOf("/") === 0) {
+    if (origin.indexOf("vendetunave") !== -1 && /\.(jpe?g|png|webp|avif)(\?|$)/i.test(u) && u.indexOf("/_next/") !== 0) {
+      u = toVtnCdn(u);
     } else {
-      u = `${baseOrigin}${u}`;
+      u = origin + u;
     }
-  }
-  else if (!/^https?:\/\//i.test(u)) {
-    // VendeTuNave stores image filenames served via AWS CloudFront CDN
-    if (/\.(jpe?g|png|webp|avif)(\?|$)/i.test(u) && !u.includes(" ")) {
-      const clean = u.replace(/^\/+/, "");
-      if (baseOrigin.includes("vendetunave")) {
-        if (clean.startsWith("vendetunave/")) {
-          u = `https://d3bmp4azzreq60.cloudfront.net/fit-in/600x600/${clean}`;
-        } else if (clean.startsWith("images/")) {
-          u = `https://d3bmp4azzreq60.cloudfront.net/fit-in/600x600/vendetunave/${clean}`;
-        } else if (clean.startsWith("vehiculos/")) {
-          u = `https://d3bmp4azzreq60.cloudfront.net/fit-in/600x600/vendetunave/images/${clean}`;
-        } else {
-          u = `https://d3bmp4azzreq60.cloudfront.net/fit-in/600x600/vendetunave/images/vehiculos/${clean}`;
-        }
-      } else {
-        u = `${baseOrigin}/${clean}`;
-      }
+  } else if (!/^https?:\/\//i.test(u)) {
+    if (/\.(jpe?g|png|webp|avif)(\?|$)/i.test(u)) {
+      u = origin.indexOf("vendetunave") !== -1 ? toVtnCdn(u) : (origin + "/" + u.replace(/^\/+/, ""));
     } else {
       return "";
     }
   }
-  // Ignore obvious placeholders, logos, icons, avatars
-  if (/(logo|icon|avatar|placeholder|sprite|default|favicon|no-?image|sin-?foto|banner|\.svg(\?|$))/i.test(u)) {
+  if (/(logo|icon|avatar|placeholder|sprite|favicon|no-?image|sin-?foto|\.svg(\?|$))/i.test(u)) {
     return "";
   }
   return u;
 }
 
-function findImgDeep(obj, depth = 0, baseOrigin = "https://www.vendetunave.co") {
-  if (!obj || depth > 4) return "";
-  if (typeof obj === "string") {
-    const s = obj.trim();
-    if (
-      (/\.(jpe?g|png|webp|avif)(\?|$)/i.test(s) ||
-        /(cloudfront\.net|amazonaws\.com|vendetunave|cdn|storage|uploads|images|fotos)/i.test(s)) &&
-      s.length > 10 &&
-      s.length < 600
-    ) {
-      return normalizeImgUrl(s, baseOrigin);
+function extractVtnImage(v) {
+  var keys = [
+    "imagen_vehiculo", "foto_vehiculo", "image_principal", "imagen_principal",
+    "foto_principal", "imagen", "image", "foto", "portada", "url_imagen", "img",
+    "thumbnail", "picture", "cover"
+  ];
+  for (var i = 0; i < keys.length; i++) {
+    var val = v[keys[i]];
+    if (typeof val === "string") {
+      var n = normalizeImgUrl(val, "https://www.vendetunave.co");
+      if (n) return n;
+    } else if (val && typeof val === "object") {
+      var inner = val.url || val.src || val.path || val.imagen || val.nombre || "";
+      var n2 = normalizeImgUrl(String(inner), "https://www.vendetunave.co");
+      if (n2) return n2;
     }
-    return "";
   }
-  if (Array.isArray(obj)) {
-    for (const item of obj.slice(0, 8)) {
-      const found = findImgDeep(item, depth + 1, baseOrigin);
-      if (found) return found;
-    }
-    return "";
-  }
-  if (typeof obj === "object") {
-    // Priority keys first
-    const priority = [
-      "imagen", "image", "foto", "portada", "url_imagen", "img",
-      "imagen_principal", "foto_principal", "thumbnail", "picture",
-      "cover", "url", "src", "path", "imagenes", "fotos", "images", "galeria", "media"
-    ];
-    for (const k of priority) {
-      if (obj[k] !== undefined) {
-        const found = findImgDeep(obj[k], depth + 1, baseOrigin);
-        if (found) return found;
-      }
-    }
-    for (const k of Object.keys(obj)) {
-      if (priority.includes(k)) continue;
-      if (/url|img|imag|foto|pic|thumb|cover|media|photo|file/i.test(k)) {
-        const found = findImgDeep(obj[k], depth + 1, baseOrigin);
-        if (found) return found;
-      }
+  var arrKeys = ["imagenes", "fotos", "images", "galeria", "media"];
+  for (var j = 0; j < arrKeys.length; j++) {
+    var arr = v[arrKeys[j]];
+    if (Array.isArray(arr) && arr.length) {
+      var first = arr[0];
+      var raw = typeof first === "string"
+        ? first
+        : (first && typeof first === "object" ? (first.url || first.src || first.path || first.imagen || first.nombre || "") : "");
+      var n3 = normalizeImgUrl(String(raw), "https://www.vendetunave.co");
+      if (n3) return n3;
     }
   }
   return "";
 }
 
-function buildHtmlImageMap(html) {
-  // Maps listing IDs found inside <a href="...-12345">...<img src="...">...</a>
-  const map = new Map();
-  const cardRegex = /<a[^>]+href="([^"]*-(\d{4,8}))"[^>]*>([\s\S]{0,2500}?)<\/a>/gi;
-  let m;
-  while ((m = cardRegex.exec(html)) !== null) {
-    const vid = m[2];
-    if (map.has(vid)) continue;
-    const block = m[3];
-    const imgMatch =
-      block.match(/(?:data-src|data-lazy-src|src)="([^"]+)"/i) ||
-      block.match(/srcset="([^",\s]+)/i);
-    if (imgMatch) {
-      const norm = normalizeImgUrl(imgMatch[1], "https://www.vendetunave.co");
-      if (norm) map.set(vid, norm);
-    }
-  }
-  return map;
+function findImageNearId(html, vid) {
+  if (!vid) return "";
+  var needle = "-" + vid + '"';
+  var pos = html.indexOf(needle);
+  if (pos === -1) pos = html.indexOf(String(vid));
+  if (pos === -1) return "";
+  var win = html.slice(pos, Math.min(html.length, pos + 1800));
+  var cf = win.match(/https:\/\/d3bmp4azzreq60\.cloudfront\.net\/[^\s"'<>\\]+/i);
+  if (cf) return normalizeImgUrl(cf[0], "https://www.vendetunave.co");
+  var img = win.match(/https?:\/\/[^\s"'<>\\]+?\.(?:webp|jpe?g|png)/i);
+  if (img) return normalizeImgUrl(img[0], "https://www.vendetunave.co");
+  return "";
 }
 
 function buildVtnUrl(v, title, vid) {
-  const brand = slugify(v.labelMarca || v.marca || "");
-  const model = slugify(v.labelModelo || v.modelo || "");
-  const tSlug = slugify(title);
+  var brand = slugify(v.labelMarca || v.marca || "");
+  var model = slugify(v.labelModelo || v.modelo || "");
+  var tSlug = slugify(title);
   if (vid && brand && model && tSlug) {
-    return `https://www.vendetunave.co/vehiculos/carrosycamionetas/${brand}/${model}/${tSlug}-${vid}`;
+    return "https://www.vendetunave.co/vehiculos/carrosycamionetas/" + brand + "/" + model + "/" + tSlug + "-" + vid;
   }
-  if (vid && tSlug) {
-    return `https://www.vendetunave.co/vehiculos/carrosycamionetas?search=${encodeURIComponent(title)}`;
-  }
-  return `https://www.vendetunave.co/vehiculos/carrosycamionetas?search=${encodeURIComponent(title)}`;
+  return "https://www.vendetunave.co/vehiculos/carrosycamionetas?search=" + encodeURIComponent(title);
 }
 
 async function fetchVtnPage(url, tokens) {
-  const results = [];
-  const res = await fetch(url, { headers: HEADERS });
+  var results = [];
+  var res = await fetchWithTimeout(url, 5500);
   if (!res.ok) return results;
-  const html = await res.text();
-  const htmlImgMap = buildHtmlImageMap(html);
+  var html = await res.text();
+  var startTag = '<script id="__NEXT_DATA__"';
+  var sIdx = html.indexOf(startTag);
+  if (sIdx === -1) return results;
+  var contentStart = html.indexOf(">", sIdx);
+  var contentEnd = html.indexOf("</script>", contentStart);
+  if (contentStart === -1 || contentEnd === -1) return results;
 
-  const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/i);
-  if (!m) return results;
-  const json = JSON.parse(m[1]);
-  const vehicles =
-    json?.props?.pageProps?.data?.vehicles ||
-    json?.props?.pageProps?.vehicles ||
-    json?.props?.pageProps?.initialState?.vehicles ||
+  var json;
+  try {
+    json = JSON.parse(html.slice(contentStart + 1, contentEnd));
+  } catch (e) {
+    return results;
+  }
+
+  var vehicles =
+    (json && json.props && json.props.pageProps && json.props.pageProps.data && json.props.pageProps.data.vehicles) ||
+    (json && json.props && json.props.pageProps && json.props.pageProps.vehicles) ||
     [];
 
-  for (const v of vehicles) {
+  for (var i = 0; i < vehicles.length; i++) {
+    var v = vehicles[i];
     if (v.tipo_moto) continue;
-    const vid = String(v.id || "");
-    const title = String(v.title || v.titulo || "").trim();
-    const desc = String(v.descripcion || "");
-    const hay = `${title} ${desc} ${v.labelMarca || ""} ${v.labelModelo || ""}`.toLowerCase();
-    if (tokens.length && !tokens.every((t) => hay.includes(t))) continue;
+    var vid = String(v.id || "");
+    var title = String(v.title || v.titulo || "").trim();
+    var desc = String(v.descripcion || "");
+    var hay = (title + " " + desc + " " + (v.labelMarca || "") + " " + (v.labelModelo || "")).toLowerCase();
+    var matchesAll = true;
+    for (var t = 0; t < tokens.length; t++) {
+      if (hay.indexOf(tokens[t]) === -1) { matchesAll = false; break; }
+    }
+    if (!matchesAll) continue;
     if (!withinSixMonths(v.fecha_publicacion || v.fecha_creacion)) continue;
 
-    // 1) Try deep JSON extraction, 2) Fallback to rendered HTML <img> for this ID
-    let image = findImgDeep(v, 0, "https://www.vendetunave.co");
-    if (!image && vid && htmlImgMap.has(vid)) {
-      image = htmlImgMap.get(vid);
-    }
-    // 2b) Direct CloudFront construction for VendeTuNave image fields
-    if (!image) {
-      const rawName = v.imagen_vehiculo || v.foto_vehiculo || v.image_principal || v.imagen || v.foto || v.image || v.thumbnail || v.portada || (Array.isArray(v.imagenes) && v.imagenes[0]) || (Array.isArray(v.fotos) && v.fotos[0]) || "";
-      const candidate = typeof rawName === "string" ? rawName : (rawName && typeof rawName === "object" ? (rawName.url || rawName.path || rawName.imagen || rawName.nombre || "") : "");
-      if (candidate) image = normalizeImgUrl(String(candidate), "https://www.vendetunave.co");
-    }
-    // 3) Fallback: if VTN provides filename in v.foto / v.image_name with known CloudFront/S3 or uploads pattern
-    if (!image && vid) {
-      const idIdx = html.indexOf(vid);
-      if (idIdx !== -1) {
-        const win = html.slice(Math.max(0, idIdx - 600), idIdx + 900);
-        const im = win.match(/https?:\/\/[^\s"'<>\\]+?\.(?:jpe?g|png|webp)(?:\?[^\s"'<>\\]*)?/i);
-        if (im) image = normalizeImgUrl(im[0], "https://www.vendetunave.co");
-      }
-    }
+    var image = extractVtnImage(v);
+    if (!image && vid) image = findImageNearId(html, vid);
 
-    const link = buildVtnUrl(v, title, vid);
+    var link = buildVtnUrl(v, title, vid);
     results.push({
-      id: `vtn-${vid || slugify(title)}`,
+      id: "vtn-" + (vid || slugify(title)),
       title: title || slugToTitle(link),
       source: "VendeTuNave",
       city: String(v.labelCiudad || v.labelDep || "Colombia"),
@@ -230,9 +204,9 @@ async function fetchVtnPage(url, tokens) {
       permuta: /permuta|parte de pago|recibo/i.test(hay),
       plate: String(v.placa || "").toUpperCase(),
       url: link,
-      image,
+      image: image,
       date: v.fecha_publicacion || v.fecha_creacion || "",
-      note: desc.slice(0, 90).trim(),
+      note: desc.slice(0, 90).trim()
     });
     if (results.length >= 20) break;
   }
@@ -240,19 +214,20 @@ async function fetchVtnPage(url, tokens) {
 }
 
 async function searchVendeTuNave(query, tokens) {
-  const urls = [
-    `https://www.vendetunave.co/vehiculos/carrosycamionetas?search=${encodeURIComponent(query)}`,
+  var urls = [
+    "https://www.vendetunave.co/vehiculos/carrosycamionetas?search=" + encodeURIComponent(query)
   ];
-  // Single-word brand fallback (fixes searches like "Lexus")
   if (tokens.length === 1) {
-    urls.push(`https://www.vendetunave.co/${slugify(tokens[0])}`);
+    urls.push("https://www.vendetunave.co/vehiculos/carrosycamionetas/" + slugify(tokens[0]));
   }
-  const settled = await Promise.allSettled(urls.map((u) => fetchVtnPage(u, tokens)));
-  const out = [];
-  const seen = new Set();
-  for (const s of settled) {
+  var settled = await Promise.allSettled(urls.map(function (u) { return fetchVtnPage(u, tokens); }));
+  var out = [];
+  var seen = new Set();
+  for (var i = 0; i < settled.length; i++) {
+    var s = settled[i];
     if (s.status !== "fulfilled") continue;
-    for (const item of s.value) {
+    for (var j = 0; j < s.value.length; j++) {
+      var item = s.value[j];
       if (seen.has(item.id)) continue;
       seen.add(item.id);
       out.push(item);
@@ -262,95 +237,99 @@ async function searchVendeTuNave(query, tokens) {
 }
 
 async function searchFullCarro(query, tokens) {
-  const results = [];
-  const seen = new Set();
-  const url = `https://co.fullcarro.com/?s=${encodeURIComponent(query)}`;
-  const res = await fetch(url, { headers: HEADERS });
+  var results = [];
+  var seen = new Set();
+  var url = "https://co.fullcarro.com/?s=" + encodeURIComponent(query);
+  var res = await fetchWithTimeout(url, 5500);
   if (!res.ok) return results;
-  const html = await res.text();
-  const blocks = html.split(/class="[^"]*\bvcard\b[^"]*"/i).slice(1);
-  for (const blk of blocks) {
-    const chunk = blk.slice(0, 5000);
-    const hrefMatch = chunk.match(/href="(https?:\/\/co\.fullcarro\.com\/[^"]+|\/[^"]+)"/i);
+  var html = await res.text();
+  var blocks = html.split("vcard").slice(1);
+  for (var i = 0; i < blocks.length; i++) {
+    var chunk = blocks[i].slice(0, 3500);
+    var hrefMatch = chunk.match(/href="(https?:\/\/co\.fullcarro\.com\/[^"]+|\/[^"]+)"/i);
     if (!hrefMatch) continue;
-    let link = hrefMatch[1];
-    if (link.startsWith("/")) link = `https://co.fullcarro.com${link}`;
+    var link = hrefMatch[1];
+    if (link.indexOf("/") === 0) link = "https://co.fullcarro.com" + link;
     if (seen.has(link)) continue;
-    const title = slugToTitle(link);
-    const plain = chunk.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-    const hay = `${title} ${plain}`.toLowerCase();
-    if (tokens.length && !tokens.every((t) => hay.includes(t))) continue;
+    var title = slugToTitle(link);
+    var plain = chunk.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    var hay = (title + " " + plain).toLowerCase();
+    var matchesAll = true;
+    for (var t = 0; t < tokens.length; t++) {
+      if (hay.indexOf(tokens[t]) === -1) { matchesAll = false; break; }
+    }
+    if (!matchesAll) continue;
 
-    const priceMatch = chunk.match(/vcard__precio[^>]*>([^<]+)</i);
-    const price = priceMatch ? Number(priceMatch[1].replace(/[^\d]/g, "")) : 0;
-    const kmMatch = plain.match(/([\d.,]+)\s*km/i);
-    const km = kmMatch ? Number(kmMatch[1].replace(/[^\d]/g, "")) : 0;
-    const yearMatch = hay.match(/\b(199\d|20[0-2]\d)\b/);
-    const year = yearMatch ? Number(yearMatch[1]) : 2020;
+    var priceMatch = chunk.match(/__precio[^>]*>([^<]+)</i);
+    var price = priceMatch ? Number(priceMatch[1].replace(/[^\d]/g, "")) : 0;
+    var kmMatch = plain.match(/([\d.,]+)\s*km/i);
+    var km = kmMatch ? Number(kmMatch[1].replace(/[^\d]/g, "")) : 0;
+    var yearMatch = hay.match(/\b(199\d|20[0-2]\d)\b/);
+    var year = yearMatch ? Number(yearMatch[1]) : 2020;
 
-    const imgMatch =
+    var imgMatch =
       chunk.match(/data-lazy-src="([^"]+)"/i) ||
       chunk.match(/data-src="([^"]+)"/i) ||
-      chunk.match(/<img[^>]+src="([^"]+)"/i) ||
-      chunk.match(/srcset="([^",\s]+)/i) ||
-      chunk.match(/background-image\s*:\s*url\(['"]?([^'")]+)['"]?\)/i);
-    const image = imgMatch ? normalizeImgUrl(imgMatch[1], "https://co.fullcarro.com") : "";
+      chunk.match(/<img[^>]+src="([^"]+)"/i);
+    var image = imgMatch ? normalizeImgUrl(imgMatch[1], "https://co.fullcarro.com") : "";
 
     seen.add(link);
     results.push({
-      id: `fc-${seen.size}-${year}`,
-      title,
+      id: "fc-" + seen.size + "-" + year,
+      title: title,
       source: "FullCarro",
       city: "Colombia",
-      year,
-      km,
-      price,
+      year: year,
+      km: km,
+      price: price,
       permuta: /permuta|parte de pago|recibo/i.test(hay),
       plate: "",
       url: link,
-      image,
+      image: image,
       date: "",
-      note: "Publicado en FullCarro",
+      note: "Publicado en FullCarro"
     });
     if (results.length >= 16) break;
   }
   return results;
 }
 
-exports.handler = async (event) => {
+exports.handler = async function (event) {
   if (event.httpMethod === "OPTIONS") {
     return { statusCode: 204, headers: corsHeaders(), body: "" };
   }
 
-  const params = event.queryStringParameters || {};
-  const q = String(params.q || "").trim();
-  const permutaOnly = params.permuta === "1" || params.permuta === "true";
-  const city = String(params.city || "").trim().toLowerCase();
-  const tokens = q.split(/\s+/).map((t) => t.toLowerCase()).filter((t) => t.length >= 2);
+  var params = event.queryStringParameters || {};
+  var q = String(params.q || "").trim();
+  var permutaOnly = params.permuta === "1" || params.permuta === "true";
+  var city = String(params.city || "").trim().toLowerCase();
+  var tokens = q.split(/\s+/).map(function (t) { return t.toLowerCase(); }).filter(function (t) { return t.length >= 2; });
 
   try {
-    const [vtnRes, fcRes] = await Promise.allSettled([
-      searchVendeTuNave(q || "mazda", tokens),
-      searchFullCarro(q || "mazda", tokens),
+    var resultsAll = await Promise.allSettled([
+      searchVendeTuNave(q || "toyota", tokens),
+      searchFullCarro(q || "toyota", tokens)
     ]);
+    var vtnRes = resultsAll[0];
+    var fcRes = resultsAll[1];
 
-    let items = [];
-    if (vtnRes.status === "fulfilled") items.push(...vtnRes.value);
-    if (fcRes.status === "fulfilled") items.push(...fcRes.value);
+    var items = [];
+    if (vtnRes.status === "fulfilled") items = items.concat(vtnRes.value);
+    if (fcRes.status === "fulfilled") items = items.concat(fcRes.value);
 
-    // Dedup across portals
-    const unique = [];
-    const seenKeys = new Set();
-    let withPhoto = 0;
-    for (const it of items) {
-      const key = `${it.title.toLowerCase().replace(/[^a-z0-9]/g, "")}|${it.year}|${it.price}`;
+    var unique = [];
+    var seenKeys = new Set();
+    var withPhoto = 0;
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var key = it.title.toLowerCase().replace(/[^a-z0-9]/g, "") + "|" + it.year + "|" + it.price;
       if (seenKeys.has(key) || (it.url && seenKeys.has(it.url))) continue;
       seenKeys.add(key);
       if (it.url) seenKeys.add(it.url);
       if (permutaOnly && !it.permuta) continue;
       if (city && city !== "toda colombia" && it.city !== "Colombia") {
-        const normCity = city.includes("bogotá") || city.includes("bogota") ? "bogot" : city.slice(0, 5);
-        if (!it.city.toLowerCase().includes(normCity)) continue;
+        var normCity = (city.indexOf("bogotá") !== -1 || city.indexOf("bogota") !== -1) ? "bogot" : city.slice(0, 5);
+        if (it.city.toLowerCase().indexOf(normCity) === -1) continue;
       }
       if (it.price > 0) {
         if (it.image) withPhoto++;
@@ -365,19 +344,19 @@ exports.handler = async (event) => {
         ok: true,
         query: q,
         count: unique.length,
-        withPhoto,
+        withPhoto: withPhoto,
         sources: {
           vendetunave: vtnRes.status === "fulfilled" ? vtnRes.value.length : 0,
-          fullcarro: fcRes.status === "fulfilled" ? fcRes.value.length : 0,
+          fullcarro: fcRes.status === "fulfilled" ? fcRes.value.length : 0
         },
-        items: unique,
-      }),
+        items: unique
+      })
     };
   } catch (err) {
     return {
-      statusCode: 500,
+      statusCode: 200,
       headers: corsHeaders(),
-      body: JSON.stringify({ ok: false, error: err.message, items: [] }),
+      body: JSON.stringify({ ok: false, error: err.message, count: 0, withPhoto: 0, items: [] })
     };
   }
 };
