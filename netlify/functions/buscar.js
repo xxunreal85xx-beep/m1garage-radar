@@ -55,11 +55,34 @@ function normalizeImgUrl(raw, baseOrigin = "https://www.vendetunave.co") {
   let u = raw.trim().replace(/&amp;/g, "&");
   if (!u || /^data:/i.test(u)) return "";
   if (u.startsWith("//")) u = `https:${u}`;
-  else if (u.startsWith("/")) u = `${baseOrigin}${u}`;
+  else if (u.startsWith("/")) {
+    const clean = u.replace(/^\/+/, "");
+    if (baseOrigin.includes("vendetunave") && /\.(jpe?g|png|webp|avif)(\?|$)/i.test(clean) && !clean.startsWith("_next/")) {
+      if (clean.startsWith("vendetunave/")) u = `https://d3bmp4azzreq60.cloudfront.net/fit-in/600x600/${clean}`;
+      else if (clean.startsWith("images/")) u = `https://d3bmp4azzreq60.cloudfront.net/fit-in/600x600/vendetunave/${clean}`;
+      else if (clean.startsWith("vehiculos/")) u = `https://d3bmp4azzreq60.cloudfront.net/fit-in/600x600/vendetunave/images/${clean}`;
+      else u = `https://d3bmp4azzreq60.cloudfront.net/fit-in/600x600/vendetunave/images/vehiculos/${clean}`;
+    } else {
+      u = `${baseOrigin}${u}`;
+    }
+  }
   else if (!/^https?:\/\//i.test(u)) {
-    // Some VTN fields store only a filename or bucket path without protocol
+    // VendeTuNave stores image filenames served via AWS CloudFront CDN
     if (/\.(jpe?g|png|webp|avif)(\?|$)/i.test(u) && !u.includes(" ")) {
-      u = `https://www.vendetunave.co/${u.replace(/^\/+/, "")}`;
+      const clean = u.replace(/^\/+/, "");
+      if (baseOrigin.includes("vendetunave")) {
+        if (clean.startsWith("vendetunave/")) {
+          u = `https://d3bmp4azzreq60.cloudfront.net/fit-in/600x600/${clean}`;
+        } else if (clean.startsWith("images/")) {
+          u = `https://d3bmp4azzreq60.cloudfront.net/fit-in/600x600/vendetunave/${clean}`;
+        } else if (clean.startsWith("vehiculos/")) {
+          u = `https://d3bmp4azzreq60.cloudfront.net/fit-in/600x600/vendetunave/images/${clean}`;
+        } else {
+          u = `https://d3bmp4azzreq60.cloudfront.net/fit-in/600x600/vendetunave/images/vehiculos/${clean}`;
+        }
+      } else {
+        u = `${baseOrigin}/${clean}`;
+      }
     } else {
       return "";
     }
@@ -141,7 +164,7 @@ function buildVtnUrl(v, title, vid) {
   const model = slugify(v.labelModelo || v.modelo || "");
   const tSlug = slugify(title);
   if (vid && brand && model && tSlug) {
-    return `https://www.vendetunave.co/${brand}/${model}/${tSlug}-${vid}`;
+    return `https://www.vendetunave.co/vehiculos/carrosycamionetas/${brand}/${model}/${tSlug}-${vid}`;
   }
   if (vid && tSlug) {
     return `https://www.vendetunave.co/vehiculos/carrosycamionetas?search=${encodeURIComponent(title)}`;
@@ -178,6 +201,12 @@ async function fetchVtnPage(url, tokens) {
     let image = findImgDeep(v, 0, "https://www.vendetunave.co");
     if (!image && vid && htmlImgMap.has(vid)) {
       image = htmlImgMap.get(vid);
+    }
+    // 2b) Direct CloudFront construction for VendeTuNave image fields
+    if (!image) {
+      const rawName = v.imagen_vehiculo || v.foto_vehiculo || v.image_principal || v.imagen || v.foto || v.image || v.thumbnail || v.portada || (Array.isArray(v.imagenes) && v.imagenes[0]) || (Array.isArray(v.fotos) && v.fotos[0]) || "";
+      const candidate = typeof rawName === "string" ? rawName : (rawName && typeof rawName === "object" ? (rawName.url || rawName.path || rawName.imagen || rawName.nombre || "") : "");
+      if (candidate) image = normalizeImgUrl(String(candidate), "https://www.vendetunave.co");
     }
     // 3) Fallback: if VTN provides filename in v.foto / v.image_name with known CloudFront/S3 or uploads pattern
     if (!image && vid) {
