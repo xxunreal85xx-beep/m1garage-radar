@@ -786,7 +786,7 @@
         { id: 'chk_pay', label: 'Cero anticipos sin contrato firmado' }
       ];
 
-      const STORAGE_KEY = 'm1_garage_listings_v2';
+      const STORAGE_KEY = 'm1_garage_listings_v4';
       const FAV_KEY = 'm1_garage_favs_v4';
       const CHECK_KEY = 'm1_garage_checks_v2';
 
@@ -794,7 +794,11 @@
       const saveJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 
       let listings = loadJSON(STORAGE_KEY, null);
-      if (!Array.isArray(listings) || !listings.length) listings = SEED_LISTINGS.slice();
+      if (!Array.isArray(listings) || !listings.length) {
+        const oldSaved = loadJSON('m1_garage_listings_v2', []);
+        const myPosts = Array.isArray(oldSaved) ? oldSaved.filter((x) => x && x.source === 'M1 Garage') : [];
+        listings = myPosts.concat(SEED_LISTINGS.slice());
+      }
       let favs = loadJSON(FAV_KEY, []);
       if (!Array.isArray(favs)) favs = [];
       let checks = loadJSON(CHECK_KEY, {});
