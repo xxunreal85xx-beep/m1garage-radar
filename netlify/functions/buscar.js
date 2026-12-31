@@ -22,11 +22,15 @@ function corsHeaders() {
   };
 }
 
-async function fetchWithTimeout(url, ms) {
+async function fetchTextWithTimeout(url, ms) {
   var ctrl = new AbortController();
-  var timer = setTimeout(function () { ctrl.abort(); }, ms || 5500);
+  var timer = setTimeout(function () { ctrl.abort(); }, ms || 4800);
   try {
-    return await fetch(url, { headers: HEADERS, signal: ctrl.signal });
+    var res = await fetch(url, { headers: HEADERS, signal: ctrl.signal });
+    if (!res.ok) return "";
+    return await res.text();
+  } catch (e) {
+    return "";
   } finally {
     clearTimeout(timer);
   }
@@ -153,9 +157,8 @@ function buildVtnUrl(v, title, vid) {
 
 async function fetchVtnPage(url, tokens) {
   var results = [];
-  var res = await fetchWithTimeout(url, 5500);
-  if (!res.ok) return results;
-  var html = await res.text();
+  var html = await fetchTextWithTimeout(url, 4800);
+  if (!html) return results;
   var startTag = '<script id="__NEXT_DATA__"';
   var sIdx = html.indexOf(startTag);
   if (sIdx === -1) return results;
@@ -240,9 +243,8 @@ async function searchFullCarro(query, tokens) {
   var results = [];
   var seen = new Set();
   var url = "https://co.fullcarro.com/?s=" + encodeURIComponent(query);
-  var res = await fetchWithTimeout(url, 5500);
-  if (!res.ok) return results;
-  var html = await res.text();
+  var html = await fetchTextWithTimeout(url, 4800);
+  if (!html) return results;
   var blocks = html.split("vcard").slice(1);
   for (var i = 0; i < blocks.length; i++) {
     var chunk = blocks[i].slice(0, 3500);
