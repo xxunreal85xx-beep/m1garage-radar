@@ -1086,19 +1086,32 @@
           const data = await res.json();
           const liveItems = Array.isArray(data.items) ? data.items : [];
           if (liveItems.length) {
+            let withPhoto = 0;
             liveItems.forEach((raw, idx) => {
-              const dup = listings.some((x) => (raw.url && x.url === raw.url) || (x.title === raw.title && Number(x.price) === Number(raw.price)));
-              if (!dup) listings.unshift({ ...raw, addedAt: Date.now() + idx });
+              if (raw.image && /^https?:\/\//i.test(raw.image)) withPhoto++;
+              const dupIdx = listings.findIndex((x) => (raw.url && x.url === raw.url) || (x.title === raw.title && Number(x.price) === Number(raw.price)));
+              if (dupIdx === -1) {
+                listings.unshift({ ...raw, addedAt: Date.now() + idx });
+              } else {
+                const prev = listings[dupIdx];
+                listings[dupIdx] = {
+                  ...prev,
+                  image: (raw.image && /^https?:\/\//i.test(raw.image)) ? raw.image : (prev.image || ''),
+                  url: raw.url || prev.url,
+                  date: raw.date || prev.date,
+                  note: raw.note || prev.note
+                };
+              }
             });
             saveJSON(STORAGE_KEY, listings);
             renderCars();
             const avg = liveItems.reduce((s, x) => s + (Number(x.price) || 0), 0) / liveItems.length;
             $('quickResultsBadge').textContent = liveItems.length;
-            $('quickResultsSub').textContent = liveItems.length + ' encontrados en vivo · máx 6 meses';
+            $('quickResultsSub').textContent = liveItems.length + ' en vivo · ' + withPhoto + ' con foto · máx 6 meses';
             box.innerHTML = liveItems.map((c) => buildCatalogCard(c, avg)).join('');
             bindCardEvents(box);
-            statusEl.textContent = liveItems.length + ' carros reales encontrados en vivo.';
-            toast(liveItems.length + ' carros en vivo');
+            statusEl.textContent = liveItems.length + ' carros reales (' + withPhoto + ' con foto desde API).';
+            toast(liveItems.length + ' en vivo · ' + withPhoto + ' fotos');
           } else {
             renderQuickResults();
             statusEl.textContent = '0 resultados en vivo para «' + q + '».';
