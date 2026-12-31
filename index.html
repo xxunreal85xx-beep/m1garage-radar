@@ -932,7 +932,7 @@
         const wa = getWaData(c);
         const safeUrl = c.url && /^https?:\/\//i.test(c.url) ? c.url : 'https://www.vendetunave.co/vehiculos/carrosycamionetas';
         const imgTag = c.image && /^https?:\/\//i.test(c.image)
-          ? '<img src="' + esc(c.image) + '" alt="' + esc(c.title) + '" loading="lazy" onerror="this.remove()" />'
+          ? '<img src="' + esc(c.image) + '" alt="' + esc(c.title) + '" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />'
           : '';
         const favOn = isFav(c.id);
 
@@ -982,7 +982,7 @@
         const pct = avg > 0 ? Math.round(((c.price - avg) / avg) * 100) : 0;
         const wa = getWaData(c);
         const safeUrl = c.url && /^https?:\/\//i.test(c.url) ? c.url : 'https://www.vendetunave.co/vehiculos/carrosycamionetas';
-        const imgTag = c.image && /^https?:\/\//i.test(c.image) ? '<img src="' + esc(c.image) + '" alt="' + esc(c.title) + '" onerror="this.remove()" />' : '';
+        const imgTag = c.image && /^https?:\/\//i.test(c.image) ? '<img src="' + esc(c.image) + '" alt="' + esc(c.title) + '" referrerpolicy="no-referrer" onerror="this.remove()" />' : '';
         const favOn = isFav(c.id);
 
         $('detailContent').innerHTML =
